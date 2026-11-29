@@ -50,6 +50,14 @@ create policy "membres lisibles par les membres" on membres for select using (es
 create policy "projets des membres" on projets for all using (est_membre()) with check (est_membre());
 create policy "journal des membres" on journal for all using (est_membre()) with check (est_membre());
 
+-- Droits des comptes connectés uniquement (jamais « anon ») : RLS filtre ensuite sur est_membre().
+-- Nécessaire quand le projet Supabase n'accorde pas de droits automatiques sur les nouvelles tables.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.projets, public.journal to authenticated;
+grant select on public.membres to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.est_membre() to authenticated;
+
 create or replace function touche_maj() returns trigger language plpgsql as $$
 begin new.maj_le = now(); return new; end; $$;
 drop trigger if exists touche_maj on projets;
