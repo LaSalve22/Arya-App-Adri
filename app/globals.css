@@ -244,3 +244,19 @@ header.barre .compte { display: flex; gap: 10px; align-items: center; text-trans
 
 /* Vélocité du cash : indicateur mis en avant dans le bandeau */
 .bandeau-velocite .puce { font-size: 15px; padding: 4px 10px; font-weight: 600; }
+
+/* Étude de marché : barres horizontales */
+.barres { display: grid; gap: 6px; }
+.barre-ligne { display: grid; grid-template-columns: minmax(70px, 110px) 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.barre-libelle { color: var(--doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barre-piste { background: var(--accent-fond); border-radius: 4px; height: 10px; overflow: hidden; }
+.barre { display: block; height: 100%; background: var(--texte); border-radius: 4px; }
+.barre-valeur { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.communes-choisies { display: flex; flex-wrap: wrap; gap: 6px; }
+.communes-choisies .puce button { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 0 0 6px; font: inherit; }
+
+/* Menu sur téléphone : 6 entrées, espacement réduit ; défilement horizontal plutôt qu'un débordement de la page */
+@media (max-width: 520px) {
+  header.barre nav { gap: 10px; font-size: 13px; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  header.barre nav::-webkit-scrollbar { display: none; }
+}

@@ -33,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav>
               <Link href="/"><span className="long">Tableau de bord</span><span className="court">Accueil</span></Link>
               <Link href="/analyse">Analyse</Link>
+              <Link href="/marche">Marché</Link>
               <Link href="/projets/mdb"><span className="long">Projets </span>MDB</Link>
               <Link href="/projets/rp"><span className="long">Projets </span>RP</Link>
               <Link href="/importer">Importer</Link>

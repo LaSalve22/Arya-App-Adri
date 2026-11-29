@@ -23,6 +23,9 @@ import { budgetVide, hypothesesParDefaut } from "../bilan/defaut";
 import { FORFAITS, chiffrer, generalParDefaut, planParDefaut, projetParDefaut, proposerTravaux, reportDevis, type PlanTravaux } from "../travaux/plan";
 import { demarches, LIBELLES_INTERLOCUTEURS } from "../travaux/demarches";
 import { encoderPlan } from "../travaux/lien";
+import { construireEtude } from "../etude/construire";
+import { lienEtude } from "../etude/lien";
+import { communesOccitanie } from "../sources/geo";
 
 export const INSTRUCTIONS = `MADRIMMO : outils d'analyse pour marchand de biens en Occitanie (départements 09, 11, 12, 30, 31, 32, 34, 46, 48, 65, 66, 81, 82).
 Réponds en français. Méthode de calcul = Excel « bilan prévisionnel » de l'utilisateur : frais de notaire 4,5 % par prudence (engagement de revente ; 3 % au minimum), aléas 6 % des travaux, IS 15 % jusqu'à 42 500 € puis 25 %. Régime de TVA automatique par défaut : exonération pour un logement ancien, TVA sur la marge pour un terrain à bâtir ou une division foncière, TVA sur le prix total si les travaux requalifient l'immeuble en neuf. Marge visée : 15 % du CA (bénéfice brut / CA).
@@ -35,6 +38,7 @@ Démarche type pour analyser un bien :
 6. plan_financement pour le montage (fonds propres, prêt, levée obligataire, associés) et le net pour les associés selon SAS ou SARL ;
 7. lien_appli pour donner le lien vers l'appli web où l'utilisateur peut jouer avec le curseur de négociation.
 Photos ou captures d'annonce : regarde chaque photo, identifie les pièces (séjour, cuisine, chambre, salle de bain, WC, entrée, extérieur), estime leur surface si possible et leur état (bon, à rafraîchir, à rénover, à refaire), et les éléments généraux visibles (tableau électrique ancien, convecteurs, simple vitrage, fissures, toiture, façade). Appelle ensuite proposer_travaux : il renvoie les forfaits (rafraîchissement 450 €/m², global 850 €/m², réhabilitation 1 200 €/m²), le devis détaillé par lots, la bascule de TVA, les démarches administratives et un lien qui pré-remplit l'onglet Travaux de l'appli. Dis ce que tu as vu sur les photos et ce que tu as supposé.
+Étude de marché d'un secteur (une ou plusieurs communes, ou un quartier dessiné) : appelle etude_marche, puis rédige une synthèse structurée en français avec des titres « ## » et des listes « - » : forces, faiblesses, typologies et budgets à cibler, fourchettes de prix d'achat (pour 15 % de marge) et de revente au m², stratégie de sortie (résidents, investisseurs, saisonnier), concurrents à surveiller, prochaines actions. Cite les chiffres de l'étude et signale ceux qui manquent. Termine en appelant lien_etude avec ta synthèse : il renvoie le lien qui ouvre l'étude dans l'appli avec ta synthèse, à donner à l'utilisateur.
 Signale toujours les hypothèses manquantes (prix, état, budget travaux, DPE) et ce qui a été supposé. Les données DVF couvrent 2021 à aujourd'hui, ventes de la commune uniquement.`;
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 1) }] });
@@ -506,6 +510,68 @@ export function creerServeur(origine: string): McpServer {
       if (e.terrain) q.set("terrain", String(e.terrain));
       if (e.travaux) q.set("travaux", e.travaux);
       return { content: [{ type: "text" as const, text: `${origine}/bien?${q}` }] };
+    },
+  );
+
+  const sansAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-'’\s]+/g, " ").trim();
+  async function resoudreCommunes(entrees: string[]) {
+    const liste = await communesOccitanie();
+    return entrees.map((x) => {
+      const c = liste.find((y) => y.code === x.trim()) ?? liste.find((y) => sansAccent(y.nom) === sansAccent(x));
+      if (!c) throw new Error(`Commune introuvable en Occitanie : ${x}`);
+      return { code: c.code, nom: c.nom, population: c.population };
+    });
+  }
+  const polygoneSchema = z.array(z.tuple([z.number(), z.number()])).min(3).max(200).optional().describe("Quartier : sommets [longitude, latitude]");
+
+  s.registerTool(
+    "etude_marche",
+    {
+      description: "Étude de marché d'un secteur d'Occitanie (1 à 8 communes, ou un quartier dessiné) : prix DVF par type et par taille, évolution sur 5 ans, volumes, typologies vendues, population et revenus (INSEE), logements (vacance, résidences secondaires, propriétaires), loyers et rendement brut, DPE du parc, marchands de biens et agences présents, score et signaux automatiques.",
+      inputSchema: { communes: z.array(z.string()).min(1).max(8).describe("Codes INSEE ou noms de communes"), polygone: polygoneSchema },
+    },
+    async ({ communes, polygone }) => {
+      try {
+        const e = await construireEtude({ communes: await resoudreCommunes(communes), polygone: polygone ?? null });
+        const r = (v: number | null | undefined, d = 0) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
+        const ok = <T,>(b: { ok: boolean; data?: T }) => (b.ok ? b.data ?? null : null);
+        return json({
+          secteur: e.perimetre.communes.map((c) => `${c.nom} (${c.code})`).join(", ") + (e.perimetre.polygone ? " · quartier dessiné" : ""),
+          date: e.date.slice(0, 10),
+          score: e.synthese,
+          dvf: {
+            ventes: e.dvf.total, periode: e.dvf.periode,
+            par_type: Object.fromEntries(Object.entries(e.dvf.parType).map(([t, x]) => [t, { ventes: x!.nb, mediane_m2: r(x!.mediane), p25_m2: r(x!.p25), p75_m2: r(x!.p75), prix_median: r(x!.prixMedian), surface_mediane: r(x!.surfaceMediane) }])),
+            par_taille: Object.fromEntries((["Appartement", "Maison"] as const).map((t) => [t, Object.fromEntries(Object.entries(e.dvf.parTaille[t]).map(([k, x]) => [k, { ventes: x!.nb, mediane_m2: r(x!.mediane), prix_median: r(x!.prixMedian) }]))])),
+            evolution: e.dvf.evolution,
+            ventes_par_an: e.dvf.parAnnee.toutes,
+            typologies_vendues: e.dvf.typologies.map((t) => ({ taille: t.taille, part: r(t.part, 3) })),
+          },
+          communes: e.communes.map((c) => ({
+            commune: c.commune.nom, population: c.commune.population, croissance_annuelle: c.croissance ? r(c.croissance.annuelle, 4) : null,
+            revenus: ok(c.revenus), logements: ok(c.logements), loyers_m2: ok(c.loyers), rendements_bruts: c.rendements.map((x) => ({ type: x.type, brut: r(x.brut, 4) })),
+            dpe: ok(c.dpe) ? { total: ok(c.dpe)!.total, etiquettes: ok(c.dpe)!.etiquettes, passoires: ok(c.dpe)!.passoires } : null,
+            entreprises: ok(c.entreprises) ? Object.fromEntries(Object.entries(ok(c.entreprises)!).map(([n, x]) => [n, x.total])) : null,
+            marchands_de_biens: ok(c.entreprises)?.["68.10Z"].liste.slice(0, 15).map((x) => ({ nom: x.nom, siren: x.siren, creation: x.creation })) ?? [],
+          })),
+          rendements_secteur: e.rendements.map((x) => ({ type: x.type, loyer_m2: r(x.loyerM2, 1), prix_m2: r(x.prixM2), brut: r(x.brut, 4) })),
+          lien_sans_synthese: lienEtude(origine, e.perimetre.communes.map((c) => c.code), { polygone: polygone ?? undefined }),
+        });
+      } catch (x) { return erreur(x); }
+    },
+  );
+
+  s.registerTool(
+    "lien_etude",
+    {
+      description: "Lien qui ouvre l'étude de marché dans l'appli MADRIMMO avec ta synthèse (titres « ## », listes « - »), pour l'enregistrer et la partager en PDF.",
+      inputSchema: { communes: z.array(z.string()).min(1).max(8).describe("Codes INSEE ou noms de communes"), synthese: z.string().min(20).max(15000), polygone: polygoneSchema },
+    },
+    async ({ communes, synthese, polygone }) => {
+      try {
+        const c = await resoudreCommunes(communes);
+        return { content: [{ type: "text" as const, text: lienEtude(origine, c.map((x) => x.code), { synthese, polygone: polygone ?? undefined }) }] };
+      } catch (x) { return erreur(x); }
     },
   );
 
