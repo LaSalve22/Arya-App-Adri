@@ -88,7 +88,10 @@ export type FormatPDF = "portrait" | "paysage";
 const TAILLE_PAYSAGE: [number, number] = [960, 540];
 const pagePaysage = { paddingTop: 26, paddingHorizontal: 40, paddingBottom: 40 };
 
-function PageDeGarde({ libelle, sousTitre, format }: { libelle: string; sousTitre: string; format: FormatPDF }) {
+/** Société (1re ligne) et coordonnées du membre qui édite le dossier, saisies dans le profil. */
+export interface Signature { societe?: string; lignes: string[] }
+
+function PageDeGarde({ libelle, sousTitre, format, signature }: { libelle: string; sousTitre: string; format: FormatPDF; signature?: Signature }) {
   if (format === "paysage") {
     return (
       <Page size={TAILLE_PAYSAGE} style={[s.page, { flexDirection: "row", alignItems: "center", paddingHorizontal: 70, paddingVertical: 50, gap: 60 }]}>
@@ -101,7 +104,8 @@ function PageDeGarde({ libelle, sousTitre, format }: { libelle: string; sousTitr
           <Text style={{ fontFamily: "Cormorant", fontFeatureSettings: ["lnum"], fontSize: 36, lineHeight: 1.2 }}>{libelle}</Text>
           <Text style={{ color: GRIS, fontSize: 11 }}>{sousTitre}</Text>
           <View style={{ marginTop: 30, borderTopWidth: 0.8, borderTopColor: TRAIT, paddingTop: 10, gap: 3 }}>
-            <Text style={{ fontFamily: "Cormorant", fontSize: 14 }}>Marchand de biens · Occitanie</Text>
+            <Text style={{ fontFamily: "Cormorant", fontSize: 14 }}>{signature?.societe || "Marchand de biens · Occitanie"}</Text>
+            {signature?.lignes.map((l) => <Text key={l} style={s.petit}>{l}</Text>)}
             <Text style={s.petit}>Établi le {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</Text>
           </View>
         </View>
@@ -122,7 +126,8 @@ function PageDeGarde({ libelle, sousTitre, format }: { libelle: string; sousTitr
         <Text style={{ color: GRIS }}>{sousTitre}</Text>
       </View>
       <View style={{ alignItems: "center", gap: 4 }}>
-        <Text style={{ fontFamily: "Cormorant", fontSize: 13 }}>Marchand de biens · Occitanie</Text>
+        <Text style={{ fontFamily: "Cormorant", fontSize: 13 }}>{signature?.societe || "Marchand de biens · Occitanie"}</Text>
+        {signature?.lignes.map((l) => <Text key={l} style={s.petit}>{l}</Text>)}
         <Text style={s.petit}>Établi le {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</Text>
       </View>
     </Page>
@@ -156,8 +161,11 @@ function PlanParcelle({ fiche }: { fiche: Fiche | null }) {
   );
 }
 
-export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, vigilance, format = "portrait" }: {
+export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, vigilance, format = "portrait", motsCles, signature }: {
   etat: EtatAnalyse; a: Analyse; fiche: Fiche | null; comps: Comps | null; libelle: string; inclureRP: boolean; vigilance: string[]; format?: FormatPDF;
+  /** Données du projet (lib/import/pdfProjet), pour réimporter le PDF dans l'appli. */
+  motsCles?: string;
+  signature?: Signature;
 }) {
   const paysage = format === "paysage";
   const taille = paysage ? TAILLE_PAYSAGE : "A4";
@@ -189,8 +197,8 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
   const titre = `Dossier d'opération · ${libelle}`;
 
   return (
-    <Document title={`MADRIMMO - ${libelle}`} author="MADRIMMO" subject="Analyse d'opération marchand de biens">
-      <PageDeGarde format={format} libelle={libelle} sousTitre={[c.type, c.surface ? `${c.surface} m²` : "", pa?.commune].filter(Boolean).join(" · ")} />
+    <Document title={`MADRIMMO - ${libelle}`} author="MADRIMMO" subject="Analyse d'opération marchand de biens" keywords={motsCles}>
+      <PageDeGarde format={format} signature={signature} libelle={libelle} sousTitre={[c.type, c.surface ? `${c.surface} m²` : "", pa?.commune].filter(Boolean).join(" · ")} />
       {/* ---------- Page 1 : synthèse ---------- */}
       <Page size={taille} style={stylePage}>
         <Entete titre={titre} />

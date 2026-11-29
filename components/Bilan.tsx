@@ -228,6 +228,7 @@ export default function Bilan({ etat, setEtat, bien }: { etat: EtatBilan; setEta
                       <option value={0.045}>4,5 % · marchand de biens, prudent</option>
                       <option value={0.03}>3 % · minimum avec engagement de revente</option>
                       <option value={0.08}>8 % · droit commun</option>
+                      {![0.045, 0.03, 0.08].includes(h.tauxNotaire) && <option value={h.tauxNotaire}>{pct(h.tauxNotaire)} · taux importé</option>}
                     </select>
                     <span className="num">{eur(r.foncier.notaire.ttc)}</span>
                   </span>

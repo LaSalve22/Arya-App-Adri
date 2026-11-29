@@ -1,15 +1,16 @@
 "use client";
 // Session de l'utilisateur connecté (Supabase) et garde : sans session, l'écran de connexion remplace la page.
 // Sans Supabase configuré, rien ne change : l'appli s'ouvre directement, comme avant.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, supabaseActif } from "@/lib/supabase";
 import Connexion, { NouveauMotDePasse } from "./Connexion";
 
 interface Membre { email: string; nom: string }
-interface EtatSession { actif: boolean; session: Session | null; membre: Membre | null; deconnecter: () => Promise<void> }
+interface EtatSession { actif: boolean; session: Session | null; membre: Membre | null; deconnecter: () => Promise<void>; rafraichir: () => void }
 
-const Contexte = createContext<EtatSession>({ actif: false, session: null, membre: null, deconnecter: async () => {} });
+const Contexte = createContext<EtatSession>({ actif: false, session: null, membre: null, deconnecter: async () => {}, rafraichir: () => {} });
 export const useSession = () => useContext(Contexte);
 
 export function Garde({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,8 @@ export function Garde({ children }: { children: React.ReactNode }) {
   const [membre, setMembre] = useState<Membre | null | "refuse">(null);
   const [erreurMembre, setErreurMembre] = useState<string | null>(null);
   const [recuperation, setRecuperation] = useState(false);
+  const [version, setVersion] = useState(0);
+  const rafraichir = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     const sb = supabase();
@@ -40,10 +43,10 @@ export function Garde({ children }: { children: React.ReactNode }) {
         setErreurMembre(error ? error.message : null);
         setMembre(data ? (data as Membre) : "refuse");
       });
-  }, [session]);
+  }, [session, version]);
 
   const deconnecter = async () => { await supabase()?.auth.signOut(); setSession(null); };
-  const valeur: EtatSession = { actif: supabaseActif, session, membre: membre && membre !== "refuse" ? membre : null, deconnecter };
+  const valeur: EtatSession = { actif: supabaseActif, session, membre: membre && membre !== "refuse" ? membre : null, deconnecter, rafraichir };
 
   if (!supabaseActif) return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
   if (!pret) return <p className="chargement">Chargement…</p>;
@@ -71,7 +74,7 @@ export function EnteteDroite() {
   if (!actif || !membre) return <span className="zone">Occitanie · données publiques en direct</span>;
   return (
     <span className="zone compte">
-      <span>{membre.nom}</span>
+      <Link href="/profil" title="Mon profil">{membre.nom || "Mon profil"}</Link>
       <button type="button" className="lien" onClick={deconnecter}>Déconnexion</button>
     </span>
   );

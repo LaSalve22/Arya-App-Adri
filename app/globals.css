@@ -237,3 +237,7 @@ header.barre .compte { display: flex; gap: 10px; align-items: center; text-trans
 @media (max-width: 520px) { header.barre .compte { display: flex; font-size: 12px; } }
 .connexion { max-width: 380px; margin: 12vh auto 0; }
 .marque-connexion { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 26px; letter-spacing: .16em; }
+
+/* Import d'un fichier (Excel, PDF, sauvegarde) */
+.depot-fichier { border: 1px dashed var(--trait); border-radius: 10px; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.depot-fichier.survol { border-color: var(--accent); background: rgba(255, 255, 255, 0.04); }

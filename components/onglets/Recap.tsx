@@ -7,6 +7,9 @@ import { Num } from "./ui";
 import { classeMarge, eur, m2, pct } from "@/lib/format";
 import type { PropsOnglet } from "./types";
 import type { FormatPDF } from "@/components/pdf/RapportPDF";
+import { useEffect } from "react";
+import { lireProfil, lireSociete, preferencesCourantes, signatureDuDossier } from "@/lib/depot/profil";
+import { encoderPourPdf } from "@/lib/import/pdfProjet";
 
 export function pointsDeVigilance({ etat, a, fiche, comps }: Pick<PropsOnglet, "etat" | "a" | "fiche" | "comps">): string[] {
   const v: string[] = [];
@@ -33,6 +36,8 @@ export default function Recap(props: PropsOnglet) {
   const [inclureRP, setInclureRP] = useState(false);
   const [format, setFormat] = useState<FormatPDF>(() => (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches ? "paysage" : "portrait"));
   const [etatPdf, setEtatPdf] = useState<"" | "encours" | "erreur">("");
+  // Format préféré du profil, s'il est défini
+  useEffect(() => { preferencesCourantes().then((p) => p.formatPdf && setFormat(p.formatPdf)); }, []);
   const h = etat.hypotheses;
   const cls = classeMarge(a.r.margeSurCA, etat.margeCible);
   const vigilance = pointsDeVigilance(props);
@@ -42,7 +47,15 @@ export default function Recap(props: PropsOnglet) {
     setEtatPdf("encours");
     try {
       const [{ pdf }, { default: RapportPDF }] = await Promise.all([import("@react-pdf/renderer"), import("@/components/pdf/RapportPDF")]);
-      const blob = await pdf(<RapportPDF etat={etat} a={a} fiche={fiche} comps={comps} libelle={libelle} inclureRP={inclureRP} vigilance={vigilance} format={format} />).toBlob();
+      const [profil, societe] = await Promise.all([lireProfil().catch(() => null), lireSociete().catch(() => null)]);
+      // Données du projet glissées dans le PDF : il pourra être réimporté et retravaillé (Importer → fichier).
+      const motsCles = await encoderPourPdf({
+        titre: libelle, adresse: libelle, lon: fiche?.lon ?? 0, lat: fiche?.lat ?? 0, codeInsee: fiche?.codeInsee ?? null,
+        typeBien: etat.caracteristiques.type, surface: etat.caracteristiques.surface, prixAffiche: etat.prixAffiche, margeCible: etat.margeCible,
+        hypotheses: etat.hypotheses, historique: etat.historique, rp: etat.rp, profil: etat.profil, caracteristiques: etat.caracteristiques,
+        coutsTechniques: etat.coutsTechniques, travauxPlan: etat.travauxPlan, coutsPct: etat.coutsPct,
+      }).catch(() => undefined);
+      const blob = await pdf(<RapportPDF etat={etat} a={a} fiche={fiche} comps={comps} libelle={libelle} inclureRP={inclureRP} vigilance={vigilance} format={format} motsCles={motsCles} signature={signatureDuDossier(profil, societe)} />).toBlob();
       const commune = (fiche?.parcelle.ok && fiche.parcelle.data?.commune) || "bien";
       const nom = `MADRIMMO_${commune.replace(/[^\wÀ-ÿ-]+/g, "-")}_${new Date().toISOString().slice(0, 10)}_${format}.pdf`;
       const url = URL.createObjectURL(blob);

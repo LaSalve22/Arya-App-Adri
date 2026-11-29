@@ -8,6 +8,7 @@ import Nature from "@/components/onglets/Nature";
 import Marche from "@/components/onglets/Marche";
 import Similaires from "@/components/onglets/Similaires";
 import Profil from "@/components/onglets/Profil";
+import Dossier from "@/components/projets/Dossier";
 import Financement from "@/components/onglets/Financement";
 import FraisFinanciers from "@/components/onglets/FraisFinanciers";
 import { CoutsTechniquesOnglet, FraisVenteOnglet } from "@/components/onglets/Couts";
@@ -27,6 +28,7 @@ import { ConflitProjet, enregistrerSuivi, lireSuivi } from "@/lib/depot/projets"
 import { suivreProjet, type ProjetSuivi } from "@/lib/depot/conversion";
 import { libelleEtape, type TypeProjet } from "@/lib/pipeline";
 import { dateFr } from "@/lib/format";
+import { preferencesCourantes } from "@/lib/depot/profil";
 
 const ONGLETS = [
   ["recherche", "Recherche"],
@@ -43,6 +45,7 @@ const ONGLETS = [
   ["couts", "Coûts techniques"],
   ["vente", "Frais de vente"],
   ["recap", "Récapitulatif"],
+  ["dossier", "Dossier"],
 ] as const;
 type Onglet = (typeof ONGLETS)[number][0];
 const AVEC_BANDEAU: Onglet[] = ["bien", "marche", "similaires", "travaux", "profil", "rp", "comparatif", "frais-financiers", "financement", "couts", "vente"];
@@ -103,8 +106,13 @@ function Analyse() {
       if (annule) return;
       if (!p) { setErr("Projet introuvable (supprimé, ou enregistré sur un autre appareil)."); return; }
     }
+    // Nouvelle analyse : marge cible et frais de notaire choisis dans le profil
+    const prefs = p ? {} : await preferencesCourantes();
+    if (annule) return;
     setProjet(p);
     const base = etatParDefaut();
+    if (prefs.margeCible) base.margeCible = prefs.margeCible;
+    if (prefs.tauxNotaire != null) base.hypotheses.tauxNotaire = prefs.tauxNotaire;
     if (p) {
       setEtat({
         ...base,
@@ -298,6 +306,7 @@ function Analyse() {
               {onglet === "couts" && <CoutsTechniquesOnglet {...props} />}
               {onglet === "vente" && <FraisVenteOnglet {...props} />}
               {onglet === "recap" && <Recap {...props} />}
+              {onglet === "dossier" && <Dossier projetId={projet?.id ?? null} />}
             </>
           )}
         </div>

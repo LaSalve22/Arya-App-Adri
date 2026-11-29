@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import FicheAnnonce from "@/components/recherche/FicheAnnonce";
+import ImportFichier from "@/components/import/ImportFichier";
 import { decoderBrut, extraireAnnonce, type AnnonceImportee } from "@/lib/annonce/extracteur";
 import { codeFavori } from "@/lib/annonce/favori";
 
@@ -53,6 +54,7 @@ function Importer() {
         </div>
       )}
       {annonce && <FicheAnnonce key={annonce.url ?? annonce.titre ?? "annonce"} initiale={annonce} />}
+      <ImportFichier />
       <Installation />
     </div>
   );
