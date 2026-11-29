@@ -5,6 +5,7 @@ import { z } from "zod";
 import { calculerBilan, prixLot } from "../bilan/calcul";
 import { hypothesesDepuisPartiel, type HypothesesPartielles } from "../bilan/defaut";
 import { prixMaxPourMarge, sensibilite } from "../bilan/nego";
+import { velocite } from "../bilan/velocite";
 import { calculerResidencePrincipale, optionsRPParDefaut, prixMaxRP, type OptionsRP } from "../bilan/residence";
 import type { Hypotheses, ResultatBilan, ScenarioRevente } from "../bilan/types";
 import { geocoder } from "../sources/geo";
@@ -130,8 +131,12 @@ export function hypothesesDepuisEntree(e: EntreeBilan): Hypotheses {
   return e.hypotheses_avancees ? hypothesesDepuisPartiel({ ...(h as HypothesesPartielles), ...(e.hypotheses_avancees as HypothesesPartielles) }) : h;
 }
 
-function resume(r: ResultatBilan) {
+/** Bilan résumé ; avec la durée de portage, la vélocité (marge annualisée) et, si fournis, le rendement du cash engagé. */
+function resume(r: ResultatBilan, dureeMois?: number, financement?: { fin: { fondsPropres: number; dette: number }; plan: { besoins: { total: number } } }) {
   const a = (v: number) => Math.round(v);
+  const p = (v: number | null) => (v == null ? null : Math.round(v * 1000) / 10 + " %/an");
+  const besoins = financement?.plan.besoins.total ?? r.foncier.total.ttc + r.technique.total.ttc + r.honorairesDivers.ttc + r.fraisDivers.total;
+  const vel = dureeMois ? velocite(r, financement?.fin ?? { fondsPropres: 0, dette: 0 }, { besoins: { foncier: 0, technique: 0, honorairesEtFrais: 0, total: besoins } }, dureeMois) : null;
   return {
     chiffre_affaires: a(r.recettes.chiffreAffaires),
     prix_revient_foncier: a(r.foncier.total.ttc),
@@ -149,6 +154,16 @@ function resume(r: ResultatBilan) {
     benefice_net: a(r.beneficeNet),
     marge_sur_prix_revient: Math.round(r.margeSurPrixRevient * 1000) / 10 + " %",
     rendement_fonds_propres: r.rendementFondsPropres == null ? null : Math.round(r.rendementFondsPropres * 1000) / 10 + " %",
+    ...(vel ? {
+      velocite: {
+        duree_portage_mois: vel.dureeMois,
+        marge_annualisee: p(vel.margeAnnualisee),
+        marge_annualisee_composee: p(vel.margeComposee),
+        rendement_cash_engage_annualise: p(vel.rendementCashAnnualise),
+        cash_engage: a(vel.cashEngage),
+        cible_par_defaut: "30 %/an",
+      },
+    } : {}),
   };
 }
 
@@ -231,7 +246,7 @@ export function creerServeur(origine: string): McpServer {
     "calculer_bilan",
     { description: "Bilan prévisionnel marchand de biens (méthode de l'Excel de l'utilisateur) : CA, coûts, TVA, bénéfice brut, IS, bénéfice net, marges.", inputSchema: entreeBilan },
     async (e) => {
-      try { return json(resume(calculerBilan(hypothesesDepuisEntree(e)))); } catch (x) { return erreur(x); }
+      try { const h = hypothesesDepuisEntree(e); return json(resume(calculerBilan(h), h.financement.dureeMois)); } catch (x) { return erreur(x); }
     },
   );
 
@@ -292,7 +307,7 @@ export function creerServeur(origine: string): McpServer {
         const q = calculerResidencePrincipale(h, rp);
         const a = (v: number) => Math.round(v);
         return json({
-          marchand_de_biens: resume(calculerBilan(h)),
+          marchand_de_biens: resume(calculerBilan(h), h.financement.dureeMois),
           residence_principale: {
             banque: {
               apport: a(rp.apport), montant_emprunte: a(q.banque.montantEmprunte), duree_pret_ans: rp.dureePretAns, mensualite_assurance_comprise: a(q.banque.mensualiteTotale),
@@ -333,7 +348,7 @@ export function creerServeur(origine: string): McpServer {
         const sortie = calculerSortie(profil, r.beneficeNetSociete, r.beneficeBrut, r.impot, cca);
         const a = (v: number) => Math.round(v);
         return json({
-          bilan: resume(r),
+          bilan: resume(r, h.financement.dureeMois, { fin: f, plan }),
           besoins: { ...plan.besoins, total: a(plan.besoins.total) },
           ressources: a(plan.ressources), ecart: a(plan.ecart), fonds_propres: a(f.fondsPropres), dette: a(f.dette),
           cout_sources: f.sources.map((c) => ({ libelle: c.libelle, montant: a(c.montant), duree_mois: c.dureeMois, cout: a(c.total), cout_annuel: Math.round(c.coutAnnualise * 1000) / 10 + " %" })),

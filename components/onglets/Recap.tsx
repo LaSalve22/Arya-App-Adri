@@ -10,6 +10,24 @@ import type { FormatPDF } from "@/components/pdf/RapportPDF";
 import { useEffect } from "react";
 import { lireProfil, lireSociete, preferencesCourantes, signatureDuDossier } from "@/lib/depot/profil";
 import { encoderPourPdf } from "@/lib/import/pdfProjet";
+import { cibleVelocite } from "@/lib/bilan/velocite";
+import type { Analyse } from "@/lib/analyse";
+
+/** Vélocité du cash : la marge ramenée au temps de portage. */
+function BlocVelocite({ a, cible }: { a: Analyse; cible: number }) {
+  const v = a.vel!;
+  const cls = classeMarge(v.margeAnnualisee, cible);
+  return (
+    <div className="pile" style={{ gap: 6 }}>
+      <h3>Vélocité du cash · {v.dureeMois} mois de portage</h3>
+      <div className="grille3">
+        <div className="kpi"><span className={`v ${cls}`}>{pct(v.margeAnnualisee)}/an</span><span className="l">Marge annualisée ({pct(a.r.margeSurCA)} × 12 / {v.dureeMois}) · cible {pct(cible, 0)}</span></div>
+        <div className="kpi"><span className="v">{pct(v.margeComposee)}/an</span><span className="l">Marge annualisée composée (cash réinvesti)</span></div>
+        <div className="kpi"><span className="v">{v.rendementCashAnnualise == null ? "—" : `${pct(v.rendementCashAnnualise)}/an`}</span><span className="l">Rendement du cash engagé ({eur(v.cashEngage)}) · {eur(v.beneficeParMois)} net par mois</span></div>
+      </div>
+    </div>
+  );
+}
 
 export function pointsDeVigilance({ etat, a, fiche, comps }: Pick<PropsOnglet, "etat" | "a" | "fiche" | "comps">): string[] {
   const v: string[] = [];
@@ -27,6 +45,8 @@ export function pointsDeVigilance({ etat, a, fiche, comps }: Pick<PropsOnglet, "
   if (r?.risques.includes("Inondation")) v.push("Commune exposée au risque inondation : vérifier le zonage PPRI de l'adresse.");
   if (comps && comps.stats.nb < 8) v.push(`Peu de ventes comparables (${comps.stats.nb}) : prix de revente à confirmer.`);
   for (const d of demarchesDuBien(etat, a.r, z).filter((d) => d.prioritaire && !["plu", "tva", "abf"].includes(d.id))) v.push(`${d.titre}, avant le compromis (${LIBELLES_INTERLOCUTEURS[d.interlocuteur]}).`);
+  if (a.vel && a.vel.margeAnnualisee < cibleVelocite(etat))
+    v.push(`Vélocité de ${pct(a.vel.margeAnnualisee)}/an sur ${a.vel.dureeMois} mois de portage, sous la cible de ${pct(cibleVelocite(etat), 0)}/an : raccourcir le portage ou mieux négocier.`);
   if (a.r.margeSurCA < etat.margeCible) v.push(`Marge (${pct(a.r.margeSurCA)}) inférieure à la cible de ${pct(etat.margeCible, 0)}.`);
   return v;
 }
@@ -53,7 +73,7 @@ export default function Recap(props: PropsOnglet) {
         titre: libelle, adresse: libelle, lon: fiche?.lon ?? 0, lat: fiche?.lat ?? 0, codeInsee: fiche?.codeInsee ?? null,
         typeBien: etat.caracteristiques.type, surface: etat.caracteristiques.surface, prixAffiche: etat.prixAffiche, margeCible: etat.margeCible,
         hypotheses: etat.hypotheses, historique: etat.historique, rp: etat.rp, profil: etat.profil, caracteristiques: etat.caracteristiques,
-        coutsTechniques: etat.coutsTechniques, travauxPlan: etat.travauxPlan, coutsPct: etat.coutsPct,
+        coutsTechniques: etat.coutsTechniques, travauxPlan: etat.travauxPlan, coutsPct: etat.coutsPct, velociteCible: etat.velociteCible,
       }).catch(() => undefined);
       const blob = await pdf(<RapportPDF etat={etat} a={a} fiche={fiche} comps={comps} libelle={libelle} inclureRP={inclureRP} vigilance={vigilance} format={format} motsCles={motsCles} signature={signatureDuDossier(profil, societe)} />).toBlob();
       const commune = (fiche?.parcelle.ok && fiche.parcelle.data?.commune) || "bien";
@@ -106,6 +126,7 @@ export default function Recap(props: PropsOnglet) {
           <div className="kpi"><span className="v">{eur(a.fin.fondsPropres)}</span><span className="l">Fonds propres · {pct(a.plan.besoins.total ? a.fin.fondsPropres / a.plan.besoins.total : 0)}</span></div>
           <div className="kpi"><span className="v">{a.r.rendementFondsPropres == null ? "—" : pct(a.r.rendementFondsPropres)}</span><span className="l">Rendement des fonds propres</span></div>
         </div>
+        {a.vel && <BlocVelocite a={a} cible={cibleVelocite(etat)} />}
       </div>
       <div className="grille2">
         <div className="carte pile">

@@ -2,6 +2,7 @@
 import type { Analyse } from "@/lib/analyse";
 import type { EtatAnalyse } from "@/lib/etat";
 import { classeMarge, eur, pct } from "@/lib/format";
+import { cibleVelocite } from "@/lib/bilan/velocite";
 
 export function Num({ v, set, pas = 1000, suffixe, largeur, echelle = 1 }: { v: number | null | undefined; set: (n: number) => void; pas?: number; suffixe?: string; largeur?: number; echelle?: number }) {
   const val = v == null || !Number.isFinite(v) ? "" : Math.round(v * echelle * 100) / 100;
@@ -25,6 +26,7 @@ export function Champ({ label, aide, children }: { label: string; aide?: string;
 /** Bandeau compact des chiffres clés, visible sur les onglets de calcul ; le prix d'achat s'y modifie directement. */
 export function Bandeau({ a, margeCible, etat, setEtat }: { a: Analyse; margeCible: number; etat?: EtatAnalyse; setEtat?: (e: EtatAnalyse) => void }) {
   const c = classeMarge(a.r.margeSurCA, margeCible);
+  const cible = cibleVelocite(etat ?? {});
   return (
     <div className="bandeau">
       {etat && setEtat && (
@@ -35,6 +37,11 @@ export function Bandeau({ a, margeCible, etat, setEtat }: { a: Analyse; margeCib
         </div>
       )}
       <div><span className={`puce ${c}`}>{pct(a.r.margeSurCA)}</span><small>marge / CA</small></div>
+      {a.vel && (
+        <div title={`Taux de marque ${pct(a.r.margeSurCA)} sur ${a.vel.dureeMois} mois de portage, ramené à l'année. Cible ${pct(cible, 0)}/an.`}>
+          <span className={`puce ${classeMarge(a.vel.margeAnnualisee, cible)}`}>{pct(a.vel.margeAnnualisee)}/an</span><small>vélocité · {a.vel.dureeMois} mois</small>
+        </div>
+      )}
       <div><strong className={c}>{eur(a.r.beneficeBrut)}</strong><small>bénéfice brut</small></div>
       <div><strong>{eur(a.r.beneficeNetSociete)}</strong><small>net société</small></div>
       <div><strong>{a.sortie.distribue ? eur(a.sortie.netAssocies) : "—"}</strong><small>net associés</small></div>

@@ -73,12 +73,14 @@ function PreferencesAnalyse({ profil, setProfil }: { profil: Profil; setProfil: 
   const [marge, setMarge] = useState(String(((pr.margeCible ?? 0.15) * 100).toLocaleString("fr-FR")));
   const [notaire, setNotaire] = useState(pr.tauxNotaire ?? 0.045);
   const [format, setFormat] = useState<FormatPdfPrefere | "">(pr.formatPdf ?? "");
+  const [velo, setVelo] = useState(String(((pr.velociteCible ?? 0.3) * 100).toLocaleString("fr-FR")));
   const nombre = (s: string) => Number(s.replace(",", ".").replace(/\s|%/g, ""));
   async function enregistrer(e: React.FormEvent) {
     e.preventDefault();
-    const m = nombre(marge);
+    const m = nombre(marge), v = nombre(velo);
     if (!(m > 0 && m < 100)) return setR({ err: "Marge cible entre 0 et 100 %." });
-    const p = { ...profil, preferences: { margeCible: m / 100, tauxNotaire: notaire, ...(format ? { formatPdf: format } : {}) } };
+    if (!(v > 0 && v < 1000)) return setR({ err: "Vélocité cible : un pourcentage annuel positif, par exemple 30." });
+    const p = { ...profil, preferences: { margeCible: m / 100, tauxNotaire: notaire, velociteCible: v / 100, ...(format ? { formatPdf: format } : {}) } };
     try { await enregistrerProfil(p); setProfil(p); setR({ ok: "Préférences enregistrées : elles s'appliquent aux nouvelles analyses." }); } catch (x) { setR({ err: (x as Error).message }); }
   }
   return (
@@ -86,6 +88,8 @@ function PreferencesAnalyse({ profil, setProfil }: { profil: Profil; setProfil: 
       <h2>Préférences d'analyse</h2>
       <p className="doux petit">Valeurs de départ de chaque nouvelle analyse. Les projets déjà enregistrés ne changent pas.</p>
       <label className="champ">Marge cible (% du CA)<input inputMode="decimal" value={marge} onChange={(e) => setMarge(e.target.value)} /></label>
+      <label className="champ">Vélocité cible (% de marge par an)<input inputMode="decimal" value={velo} onChange={(e) => setVelo(e.target.value)} /></label>
+      <p className="doux petit">Vélocité = marge / CA × 12 / durée de portage : 15 % en 6 mois font 30 %/an.</p>
       <div className="champ">
         Frais de notaire
         <div className="segments" role="radiogroup" aria-label="Frais de notaire">

@@ -1,7 +1,8 @@
 "use client";
 import { calculerBilan } from "@/lib/bilan/calcul";
 import { calculerFinancement, LIBELLES_SOURCES } from "@/lib/bilan/financement";
-import { eur, pct } from "@/lib/format";
+import { classeMarge, eur, pct } from "@/lib/format";
+import { cibleVelocite } from "@/lib/bilan/velocite";
 import type { PropsOnglet } from "./types";
 
 export default function FraisFinanciers({ etat, a }: PropsOnglet) {
@@ -43,7 +44,7 @@ export default function FraisFinanciers({ etat, a }: PropsOnglet) {
         <h2>Et si l'opération dure plus longtemps ?</h2>
         <div className="defile">
           <table className="t">
-            <thead><tr><th>Durée</th><th className="n">Frais financiers</th><th className="n">Bénéfice brut</th><th className="n">Marge / CA</th></tr></thead>
+            <thead><tr><th>Durée</th><th className="n">Frais financiers</th><th className="n">Bénéfice brut</th><th className="n">Marge / CA</th><th className="n">Marge annualisée</th></tr></thead>
             <tbody>
               {durees.map((d) => {
                 const hh = { ...h, financement: { ...h.financement, dureeMois: d } };
@@ -51,13 +52,14 @@ export default function FraisFinanciers({ etat, a }: PropsOnglet) {
                 const f = sources.length ? calculerFinancement(sources, d).totalFrais : r.fraisDivers.financiers;
                 return (
                   <tr key={d} style={d === h.financement.dureeMois ? { fontWeight: 700 } : undefined}>
-                    <td>{d} mois</td><td className="n">{eur(f)}</td><td className="n">{eur(r.beneficeBrut)}</td><td className="n">{pct(r.margeSurCA)}</td>
+                    <td>{d} mois</td><td className="n">{eur(f)}</td><td className="n">{eur(r.beneficeBrut)}</td><td className="n">{pct(r.margeSurCA)}</td><td className={`n ${classeMarge((r.margeSurCA * 12) / d, cibleVelocite(etat))}`}>{pct((r.margeSurCA * 12) / d)}/an</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        <p className="doux petit">Marge annualisée = marge / CA × 12 / durée : la même marge en moins de temps libère le cash plus tôt pour l'opération suivante (cible {pct(cibleVelocite(etat), 0)}/an).</p>
         <p className="doux petit">Chaque mois de retard (permis, travaux, vente) coûte des intérêts : c'est souvent le premier poste qui fait dériver une opération.</p>
       </div>
     </div>

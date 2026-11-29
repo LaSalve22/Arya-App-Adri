@@ -33,6 +33,7 @@ export interface Projet {
   coutsTechniques?: CoutsTechniques;
   travauxPlan?: PlanTravaux;
   coutsPct?: Partial<Record<CleCout, number>>;
+  velociteCible?: number;
   creeLe: string;
   majLe: string;
 }

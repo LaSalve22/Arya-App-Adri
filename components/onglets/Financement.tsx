@@ -26,7 +26,7 @@ export default function Financement({ etat, setEtat, a }: PropsOnglet) {
       <div className="carte pile">
         <div className="entete"><h2>Plan de financement</h2><span className={`puce ${p.ecart < 0 ? "mauvais" : "bon"}`}>{p.ecart < 0 ? `Manque ${eur(-p.ecart)}` : "Financement couvert"}</span></div>
         <div className="grille3">
-          <Champ label="Durée de l'opération (mois)"><Num v={h.financement.dureeMois} pas={1} largeur={80} set={(n) => setEtat({ ...etat, hypotheses: { ...h, financement: { ...h.financement, dureeMois: n } } })} /></Champ>
+          <Champ label="Durée de l'opération (mois)" aide="temps de portage, de l'achat à la revente : sert à la vélocité (marge annualisée)"><Num v={h.financement.dureeMois} pas={1} largeur={80} set={(n) => setEtat({ ...etat, hypotheses: { ...h, financement: { ...h.financement, dureeMois: n } } })} /></Champ>
         </div>
         {h.financement.dureeMois > 24 && (h.financement.sources ?? []).some((s) => s.type === "pret") && (
           <p className="alerte petit">Une ligne de crédit marchand de biens dure 24 mois au maximum : au-delà, prévois un refinancement ou des fonds propres.</p>

@@ -113,6 +113,7 @@ function Analyse() {
     setProjet(p);
     const base = etatParDefaut();
     if (prefs.margeCible) base.margeCible = prefs.margeCible;
+    if (prefs.velociteCible) base.velociteCible = prefs.velociteCible;
     if (prefs.tauxNotaire != null) base.hypotheses.tauxNotaire = prefs.tauxNotaire;
     if (p) {
       setEtat({
@@ -127,6 +128,7 @@ function Analyse() {
         coutsTechniques: p.coutsTechniques ?? base.coutsTechniques,
         travauxPlan: completerPlan(p.travauxPlan),
         coutsPct: p.coutsPct,
+        velociteCible: p.velociteCible,
       });
     } else {
       const h = base.hypotheses;
@@ -233,6 +235,7 @@ function Analyse() {
       coutsTechniques: etat.coutsTechniques,
       travauxPlan: etat.travauxPlan,
       coutsPct: etat.coutsPct,
+      velociteCible: etat.velociteCible,
       creeLe: projet?.creeLe ?? new Date().toISOString(),
       majLe: new Date().toISOString(),
       ...(projet

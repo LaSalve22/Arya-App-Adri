@@ -8,6 +8,7 @@ import type { ProjetSuivi } from "@/lib/depot/conversion";
 import { ARCHIVES, LIBELLES_TYPES, etapesDe, libelleEtape, type TypeProjet } from "@/lib/pipeline";
 import { classeMarge, dateFr, eur, pct } from "@/lib/format";
 import { useSession } from "@/components/Session";
+import { cibleVelocite } from "@/lib/bilan/velocite";
 
 /** Le membre connecté a créé ce projet (seul lui peut le rendre privé ou le partager). */
 export const estCreateur = (p: ProjetSuivi, email: string | null | undefined) =>
@@ -79,11 +80,13 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
         <div className="carte defile">
           <table className="t">
             <thead>
-              <tr><th>Projet</th><th>Étape</th><th className="n">Prix affiché</th><th className="n">Prix négocié</th><th className="n">Marge / CA</th><th className="n">Bénéfice net</th><th>Mis à jour</th><th></th></tr>
+              <tr><th>Projet</th><th>Étape</th><th className="n">Prix affiché</th><th className="n">Prix négocié</th><th className="n">Marge / CA</th><th className="n" title="Marge annualisée selon la durée de portage">Vélocité</th><th className="n">Bénéfice net</th><th>Mis à jour</th><th></th></tr>
             </thead>
             <tbody>
               {visibles.map((p) => {
                 const r = calculerBilan(p.hypotheses);
+                const d = p.hypotheses.financement.dureeMois;
+                const vel = d > 0 ? (r.margeSurCA * 12) / d : null;
                 return (
                   <tr key={p.id}>
                     <td>
@@ -106,6 +109,7 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
                     <td className="n">{eur(p.prixAffiche)}</td>
                     <td className="n">{eur(p.hypotheses.prixAcquisition)}</td>
                     <td className="n"><span className={`puce ${classeMarge(r.margeSurCA, p.margeCible)}`}>{pct(r.margeSurCA)}</span></td>
+                    <td className="n">{vel == null ? "—" : <span className={`puce ${classeMarge(vel, cibleVelocite(p))}`} title={`${d} mois de portage`}>{pct(vel)}/an</span>}</td>
                     <td className="n">{eur(r.beneficeNet)}</td>
                     <td>{dateFr(p.majLe)}{p.creePar && <div className="doux petit">{p.creePar.split("@")[0]}</div>}</td>
                     <td>

@@ -10,6 +10,8 @@ export interface Preferences {
   /** Frais de notaire en % du prix (0,045 = 4,5 %). */
   tauxNotaire?: number;
   formatPdf?: FormatPdfPrefere;
+  /** Marge annualisée visée (vélocité du cash), 0,3 = 30 %/an. */
+  velociteCible?: number;
 }
 
 export interface Profil {

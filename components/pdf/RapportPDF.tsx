@@ -10,6 +10,7 @@ import type { Analyse } from "@/lib/analyse";
 import type { EtatAnalyse } from "@/lib/etat";
 import { LIBELLES_FORMES } from "@/lib/bilan/profil";
 import { LIBELLES_SOURCES } from "@/lib/bilan/financement";
+import { cibleVelocite } from "@/lib/bilan/velocite";
 import type { Comps, Fiche } from "@/components/onglets/types";
 
 // La police standard du PDF ne connaît pas les espaces fines insécables utilisées par Intl en français.
@@ -213,7 +214,8 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
         </View>
         <View style={[s.verdict, { backgroundColor: "#f2f2f2", borderLeftWidth: 3, borderLeftColor: bon ? "#000000" : "#9a9a9a" }]}>
           <Text style={{ fontFamily: "InterGras" }}>
-            {bon ? "Opération rentable" : "Opération à renégocier"} : marge de {pct(r.margeSurCA)} du chiffre d'affaires (cible {pct(etat.margeCible, 0)}).
+            {bon ? "Opération rentable" : "Opération à renégocier"} : marge de {pct(r.margeSurCA)} du chiffre d'affaires (cible {pct(etat.margeCible, 0)})
+            {a.vel ? `, soit ${pct(a.vel.margeAnnualisee)}/an sur ${a.vel.dureeMois} mois de portage (cible ${pct(cibleVelocite(etat), 0)}/an).` : "."}
           </Text>
         </View>
         <View style={s.kpis}>
@@ -290,7 +292,14 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
             <L l="Marge sur chiffre d'affaires" v={pct(r.margeSurCA)} />
             <L l="Marge sur prix de revient" v={pct(r.margeSurPrixRevient)} />
             <L l="Rendement des fonds propres" v={pct(r.rendementFondsPropres)} />
-            <L l="Durée de l'opération" v={`${h.financement.dureeMois} mois`} />
+            <L l="Durée de portage" v={`${h.financement.dureeMois} mois`} />
+            {a.vel && (
+              <>
+                <L l={`Marge annualisée (cible ${pct(cibleVelocite(etat), 0)}/an)`} v={`${pct(a.vel.margeAnnualisee)}/an`} gras />
+                <L l="Marge annualisée composée" v={`${pct(a.vel.margeComposee)}/an`} />
+                {a.vel.rendementCashAnnualise != null && <L l={`Rendement annualisé du cash engagé (${eur(a.vel.cashEngage)})`} v={`${pct(a.vel.rendementCashAnnualise)}/an`} />}
+              </>
+            )}
             {!paysage && sensibiliteNego}
           </View>
           {paysage && a.sens.length > 0 && <View style={[s.col, { flex: 0.9 }]}>{sensibiliteNego}</View>}
