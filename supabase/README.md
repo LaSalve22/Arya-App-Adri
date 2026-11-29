@@ -2,9 +2,10 @@
 
 1. Exécuter `schema.sql` dans Supabase → SQL Editor (remplacer les e-mails d'exemple par ceux des membres).
 2. Exécuter `02-profil-societe-dossier.sql` : profil des membres, fiche société, stockage privé « pieces » du dossier de projet.
-3. Authentication : désactiver les inscriptions, créer les comptes des membres (Auto Confirm).
-4. Authentication → URL Configuration → Redirect URLs : ajouter l'adresse de l'appli (et celle de test) pour « Mot de passe oublié » et le changement d'e-mail.
-5. Vercel → Settings → Environment Variables (type non secret, `NEXT_PUBLIC_` étant lu par le navigateur) :
+3. Exécuter `03-projets-prives.sql` : projets privés, visibles par leur seul créateur (projet, journal et pièces).
+4. Authentication : désactiver les inscriptions, créer les comptes des membres (Auto Confirm).
+5. Authentication → URL Configuration → Redirect URLs : ajouter l'adresse de l'appli (et celle de test) pour « Mot de passe oublié » et le changement d'e-mail.
+6. Vercel → Settings → Environment Variables (type non secret, `NEXT_PUBLIC_` étant lu par le navigateur) :
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé anon public ou Publishable, jamais service_role)
    - pendant les tests : environnement **Preview** uniquement.
