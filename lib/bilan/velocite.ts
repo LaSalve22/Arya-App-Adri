@@ -7,6 +7,22 @@ export const VELOCITE_CIBLE_DEFAUT = 0.3;
 /** Cible de vélocité d'une analyse (30 %/an si elle n'a pas été réglée). */
 export const cibleVelocite = (e: { velociteCible?: number }) => e.velociteCible ?? VELOCITE_CIBLE_DEFAUT;
 
+/** Marge annualisée simple d'un taux de marque sur une durée de portage (null sans durée). */
+export const margeAnnualisee = (margeSurCA: number, dureeMois: number) =>
+  dureeMois > 0 && Number.isFinite(margeSurCA) ? (margeSurCA * 12) / dureeMois : null;
+
+/**
+ * Vélocité moyenne d'un portefeuille : marges pondérées par le chiffre d'affaires et les mois de portage,
+ * soit (Σ bénéfice brut / Σ CA) ramené à la durée moyenne pondérée. Null sans projet chiffré.
+ */
+export function velocitePortefeuille(projets: { margeSurCA: number; ca: number; dureeMois: number }[]): number | null {
+  const l = projets.filter((p) => p.ca > 0 && p.dureeMois > 0 && Number.isFinite(p.margeSurCA));
+  const ca = l.reduce((s, p) => s + p.ca, 0);
+  if (!ca) return null;
+  // Σ (bénéfice × 12 / durée) / Σ CA : chaque euro de CA compte pour la vitesse à laquelle il est gagné.
+  return l.reduce((s, p) => s + (p.margeSurCA * p.ca * 12) / p.dureeMois, 0) / ca;
+}
+
 export interface Velocite {
   dureeMois: number;
   /** Taux de marque × 12 / durée. */

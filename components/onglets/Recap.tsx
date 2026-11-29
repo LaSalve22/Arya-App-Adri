@@ -97,7 +97,8 @@ export default function Recap(props: PropsOnglet) {
     <div className="pile">
       <div className={`verdict ${cls}`}>
         <strong>{cls === "bon" ? "Opération rentable" : cls === "moyen" ? "Opération à renégocier" : "Opération non rentable en l'état"}</strong> : marge de {pct(a.r.margeSurCA)} du CA
-        pour une cible de {pct(etat.margeCible, 0)}. {pmMoyen != null && etat.prixAffiche > 0 && (pmMoyen >= h.prixAcquisition ? `Prix d'achat maximum ${eur(pmMoyen)} (revente moyenne).` : `Pour atteindre la cible, achat à ${eur(pmMoyen)} maximum (revente moyenne), soit ${pct(1 - pmMoyen / etat.prixAffiche)} sous le prix affiché.`)}
+        pour une cible de {pct(etat.margeCible, 0)}
+        {a.vel ? <>, soit <strong>{pct(a.vel.margeAnnualisee)}/an</strong> sur {a.vel.dureeMois} mois de portage (cible {pct(cibleVelocite(etat), 0)}/an)</> : null}. {pmMoyen != null && etat.prixAffiche > 0 && (pmMoyen >= h.prixAcquisition ? `Prix d'achat maximum ${eur(pmMoyen)} (revente moyenne).` : `Pour atteindre la cible, achat à ${eur(pmMoyen)} maximum (revente moyenne), soit ${pct(1 - pmMoyen / etat.prixAffiche)} sous le prix affiché.`)}
       </div>
       <div className="carte pile">
         <div className="entete"><h2>Synthèse</h2>
@@ -115,6 +116,7 @@ export default function Recap(props: PropsOnglet) {
           <ChampRevente h={h} setH={(x) => props.setEtat({ ...etat, hypotheses: x })} />
         </div>
         {etatPdf === "erreur" && <p className="erreur">La génération du PDF a échoué. Réessaie ; si ça persiste, envoie-moi une capture.</p>}
+        {a.vel && <BlocVelocite a={a} cible={cibleVelocite(etat)} />}
         <div className="grille3">
           <div className="kpi"><span className="v">{eur(h.prixAcquisition)}</span><span className="l">Prix d'achat {etat.prixAffiche ? `(affiché ${eur(etat.prixAffiche)})` : ""}</span></div>
           <div className="kpi"><span className="v">{eur(a.r.technique.total.ttc)}</span><span className="l">Travaux et coût technique TTC</span></div>
@@ -126,7 +128,6 @@ export default function Recap(props: PropsOnglet) {
           <div className="kpi"><span className="v">{eur(a.fin.fondsPropres)}</span><span className="l">Fonds propres · {pct(a.plan.besoins.total ? a.fin.fondsPropres / a.plan.besoins.total : 0)}</span></div>
           <div className="kpi"><span className="v">{a.r.rendementFondsPropres == null ? "—" : pct(a.r.rendementFondsPropres)}</span><span className="l">Rendement des fonds propres</span></div>
         </div>
-        {a.vel && <BlocVelocite a={a} cible={cibleVelocite(etat)} />}
       </div>
       <div className="grille2">
         <div className="carte pile">

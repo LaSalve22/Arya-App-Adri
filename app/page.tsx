@@ -6,7 +6,9 @@ import { calculerBilan } from "@/lib/bilan/calcul";
 import { listerSuivis } from "@/lib/depot/projets";
 import type { ProjetSuivi } from "@/lib/depot/conversion";
 import { ETAPES_MDB, ETAPES_RP, LIBELLES_TYPES, libelleEtape, type TypeProjet } from "@/lib/pipeline";
-import { dateFr, eur } from "@/lib/format";
+import { classeMarge, dateFr, eur, pct } from "@/lib/format";
+import { cibleVelocite, margeAnnualisee, velocitePortefeuille, VELOCITE_CIBLE_DEFAUT } from "@/lib/bilan/velocite";
+import { preferencesCourantes } from "@/lib/depot/profil";
 import Reprise from "@/components/projets/Reprise";
 import { useSession } from "@/components/Session";
 
@@ -16,8 +18,23 @@ export default function TableauDeBord() {
   const [err, setErr] = useState<string | null>(null);
   const charger = useCallback(() => { listerSuivis().then(setProjets).catch((e) => setErr(e.message)); }, []);
   useEffect(charger, [charger]);
+  const [cible, setCible] = useState(VELOCITE_CIBLE_DEFAUT);
+  useEffect(() => { preferencesCourantes().then((p) => p.velociteCible && setCible(p.velociteCible)); }, []);
 
   const actifs = (projets ?? []).filter((p) => !p.archive);
+  // Vélocité de chaque projet : marge / CA × 12 / durée de portage
+  const chiffres = new Map((projets ?? []).map((p) => {
+    const r = calculerBilan(p.hypotheses);
+    const d = p.hypotheses.financement.dureeMois;
+    return [p.id, { r, d, vel: margeAnnualisee(r.margeSurCA, d) }] as const;
+  }));
+  const puceVel = (p: ProjetSuivi) => {
+    const c = chiffres.get(p.id);
+    return c?.vel == null ? "—" : <span className={`puce ${classeMarge(c.vel, cibleVelocite(p))}`} title={`${pct(c.r.margeSurCA)} de marge en ${c.d} mois`}>{pct(c.vel)}/an</span>;
+  };
+  const mdb = actifs.filter((p) => p.type === "MDB");
+  const velMoyenne = velocitePortefeuille(mdb.map((p) => { const c = chiffres.get(p.id)!; return { margeSurCA: c.r.margeSurCA, ca: c.r.recettes.chiffreAffaires, dureeMois: c.d }; }));
+  const classes = [...mdb].filter((p) => chiffres.get(p.id)?.vel != null).sort((a, b) => chiffres.get(b.id)!.vel! - chiffres.get(a.id)!.vel!);
   const bloc = (type: TypeProjet) => {
     const l = actifs.filter((p) => p.type === type);
     const etapes = type === "MDB" ? ETAPES_MDB : ETAPES_RP;
@@ -55,6 +72,38 @@ export default function TableauDeBord() {
       {!projets && !err && <p className="chargement">Chargement des projets…</p>}
       {projets && (
         <>
+          <div className="carte pile">
+            <div className="entete">
+              <h2>Vélocité du cash · projets MDB en cours</h2>
+              <span className="doux petit">Marge / CA × 12 / durée de portage · cible {pct(cible, 0)}/an</span>
+            </div>
+            {velMoyenne == null ? (
+              <p className="doux">Aucun projet MDB chiffré pour l'instant : la vélocité moyenne apparaîtra ici.</p>
+            ) : (
+              <>
+                <div className="kpi"><span className={`v ${classeMarge(velMoyenne, cible)}`}>{pct(velMoyenne)}/an</span><span className="l">Vélocité moyenne, pondérée par le chiffre d'affaires de {mdb.length} projet{mdb.length > 1 ? "s" : ""}</span></div>
+                <div className="defile">
+                  <table className="t">
+                    <thead><tr><th>Projet</th><th className="n">Vélocité</th><th className="n">Marge / CA</th><th className="n">Portage</th><th>Étape</th></tr></thead>
+                    <tbody>
+                      {classes.slice(0, 5).map((p) => {
+                        const c = chiffres.get(p.id)!;
+                        return (
+                          <tr key={p.id}>
+                            <td><Link href={`/bien?projet=${p.id}`}>{p.titre}</Link></td>
+                            <td className="n">{puceVel(p)}</td>
+                            <td className="n">{pct(c.r.margeSurCA)}</td>
+                            <td className="n">{c.d} mois</td>
+                            <td>{libelleEtape(p.type, p.etape)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
           <div className="grille2">{bloc("MDB")}{bloc("RP")}</div>
           <div className="carte pile">
             <h2>Derniers projets modifiés</h2>
@@ -65,6 +114,7 @@ export default function TableauDeBord() {
                     <tr key={p.id}>
                       <td><Link href={`/bien?projet=${p.id}`}>{p.titre}</Link></td>
                       <td><span className="puce">{p.type}</span>{p.prive && <span className="puce" style={{ marginLeft: 4 }} title="Visible par toi seul">🔒</span>}</td>
+                      <td className="n">{p.type === "MDB" ? puceVel(p) : ""}</td>
                       <td>{p.archive ? "Archivé" : libelleEtape(p.type, p.etape)}</td>
                       <td className="n">{dateFr(p.majLe)}</td>
                     </tr>

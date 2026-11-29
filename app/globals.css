@@ -241,3 +241,6 @@ header.barre .compte { display: flex; gap: 10px; align-items: center; text-trans
 /* Import d'un fichier (Excel, PDF, sauvegarde) */
 .depot-fichier { border: 1px dashed var(--trait); border-radius: 10px; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .depot-fichier.survol { border-color: var(--accent); background: rgba(255, 255, 255, 0.04); }
+
+/* Vélocité du cash : indicateur mis en avant dans le bandeau */
+.bandeau-velocite .puce { font-size: 15px; padding: 4px 10px; font-weight: 600; }

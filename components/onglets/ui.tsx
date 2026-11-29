@@ -36,12 +36,19 @@ export function Bandeau({ a, margeCible, etat, setEtat }: { a: Analyse; margeCib
             onChange={(e) => setEtat({ ...etat, hypotheses: { ...etat.hypotheses, prixAcquisition: Number(e.target.value) || 0 } })} />
         </div>
       )}
-      <div><span className={`puce ${c}`}>{pct(a.r.margeSurCA)}</span><small>marge / CA</small></div>
       {a.vel && (
-        <div title={`Taux de marque ${pct(a.r.margeSurCA)} sur ${a.vel.dureeMois} mois de portage, ramené à l'année. Cible ${pct(cible, 0)}/an.`}>
-          <span className={`puce ${classeMarge(a.vel.margeAnnualisee, cible)}`}>{pct(a.vel.margeAnnualisee)}/an</span><small>vélocité · {a.vel.dureeMois} mois</small>
+        <div className="bandeau-velocite" title={`Taux de marque ${pct(a.r.margeSurCA)} sur ${a.vel.dureeMois} mois de portage, ramené à l'année. Cible ${pct(cible, 0)}/an.`}>
+          <span className={`puce ${classeMarge(a.vel.margeAnnualisee, cible)}`}>{pct(a.vel.margeAnnualisee)}/an</span><small>vélocité</small>
         </div>
       )}
+      {etat && setEtat && (
+        <div className="bandeau-prix">
+          <label htmlFor="portage-bandeau"><small>portage (mois)</small></label>
+          <input id="portage-bandeau" type="number" min={1} step={1} value={etat.hypotheses.financement.dureeMois || ""} style={{ width: 64 }}
+            onChange={(e) => setEtat({ ...etat, hypotheses: { ...etat.hypotheses, financement: { ...etat.hypotheses.financement, dureeMois: Math.max(0, Math.round(Number(e.target.value) || 0)) } } })} />
+        </div>
+      )}
+      <div><span className={`puce ${c}`}>{pct(a.r.margeSurCA)}</span><small>marge / CA</small></div>
       <div><strong className={c}>{eur(a.r.beneficeBrut)}</strong><small>bénéfice brut</small></div>
       <div><strong>{eur(a.r.beneficeNetSociete)}</strong><small>net société</small></div>
       <div><strong>{a.sortie.distribue ? eur(a.sortie.netAssocies) : "—"}</strong><small>net associés</small></div>

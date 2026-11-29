@@ -21,6 +21,7 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
   const [err, setErr] = useState<string | null>(null);
   const [archives, setArchives] = useState(false);
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
+  const [tri, setTri] = useState<"recent" | "velocite">("recent");
   const etapes = etapesDe(type);
 
   const charger = useCallback(() => {
@@ -53,7 +54,12 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
     try { await supprimerSuivi(id); setASupprimer(null); charger(); } catch (e) { setErr((e as Error).message); }
   }
 
-  const visibles = (projets ?? []).filter((p) => p.archive === archives);
+  const velDe = (p: ProjetSuivi) => {
+    const d = p.hypotheses.financement.dureeMois;
+    return d > 0 ? (calculerBilan(p.hypotheses).margeSurCA * 12) / d : -Infinity;
+  };
+  const filtres = (projets ?? []).filter((p) => p.archive === archives);
+  const visibles = tri === "velocite" ? [...filtres].sort((a, b) => velDe(b) - velDe(a)) : filtres;
   return (
     <div className="pile">
       <div className="entete">
@@ -66,7 +72,13 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
             const n = projets.filter((p) => !p.archive && p.etape === e.cle).length;
             return n ? <span key={e.cle} className="puce">{e.libelle} · {n}</span> : null;
           })}
-          <label className="ligne petit" style={{ marginLeft: "auto" }}><input type="checkbox" checked={archives} onChange={(e) => setArchives(e.target.checked)} /> Archives</label>
+          <label className="ligne petit" style={{ marginLeft: "auto" }}>Trier
+            <select value={tri} onChange={(e) => setTri(e.target.value as "recent" | "velocite")}>
+              <option value="recent">par date de mise à jour</option>
+              <option value="velocite">par vélocité</option>
+            </select>
+          </label>
+          <label className="ligne petit"><input type="checkbox" checked={archives} onChange={(e) => setArchives(e.target.checked)} /> Archives</label>
         </div>
       )}
       {err && <p className="erreur">{err}</p>}
@@ -80,7 +92,7 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
         <div className="carte defile">
           <table className="t">
             <thead>
-              <tr><th>Projet</th><th>Étape</th><th className="n">Prix affiché</th><th className="n">Prix négocié</th><th className="n">Marge / CA</th><th className="n" title="Marge annualisée selon la durée de portage">Vélocité</th><th className="n">Bénéfice net</th><th>Mis à jour</th><th></th></tr>
+              <tr><th>Projet</th><th className="n" title="Marge annualisée selon la durée de portage">Vélocité</th><th>Étape</th><th className="n">Prix affiché</th><th className="n">Prix négocié</th><th className="n">Marge / CA</th><th className="n">Bénéfice net</th><th>Mis à jour</th><th></th></tr>
             </thead>
             <tbody>
               {visibles.map((p) => {
@@ -97,6 +109,7 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
                         <button className="lien petit" onClick={() => basculerPrive(p)}>{p.prive ? "Partager avec l'associé" : "Rendre privé"}</button>
                       )}
                     </td>
+                    <td className="n">{vel == null ? "—" : <><span className={`puce ${classeMarge(vel, cibleVelocite(p))}`}>{pct(vel)}/an</span><div className="doux petit">{d} mois</div></>}</td>
                     <td>
                       <select value={p.archive ? p.motifArchive ?? "abandonne" : p.etape} onChange={(e) => changerEtape(p, e.target.value)} aria-label={`Étape de ${p.titre}`}>
                         {etapes.map((e) => <option key={e.cle} value={e.cle}>{e.libelle}</option>)}
@@ -109,7 +122,6 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
                     <td className="n">{eur(p.prixAffiche)}</td>
                     <td className="n">{eur(p.hypotheses.prixAcquisition)}</td>
                     <td className="n"><span className={`puce ${classeMarge(r.margeSurCA, p.margeCible)}`}>{pct(r.margeSurCA)}</span></td>
-                    <td className="n">{vel == null ? "—" : <span className={`puce ${classeMarge(vel, cibleVelocite(p))}`} title={`${d} mois de portage`}>{pct(vel)}/an</span>}</td>
                     <td className="n">{eur(r.beneficeNet)}</td>
                     <td>{dateFr(p.majLe)}{p.creePar && <div className="doux petit">{p.creePar.split("@")[0]}</div>}</td>
                     <td>

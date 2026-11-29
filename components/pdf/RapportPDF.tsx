@@ -221,9 +221,9 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
         <View style={s.kpis}>
           {[
             ["Prix d'achat", eur(h.prixAcquisition), etat.prixAffiche ? `affiché ${eur(etat.prixAffiche)}` : ""],
-            ["Coût technique TTC", eur(r.technique.total.ttc), "travaux, aléas, honoraires"],
             ["Prix de revente", eur(r.recettes.chiffreAffaires), `scénario ${sc[h.scenario]}`],
             ["Bénéfice brut", eur(r.beneficeBrut), `${pct(r.margeSurCA)} du CA`],
+            ["Vélocité du cash", a.vel ? `${pct(a.vel.margeAnnualisee)}/an` : "—", a.vel ? `${a.vel.dureeMois} mois de portage · cible ${pct(cibleVelocite(etat), 0)}/an` : "durée de portage à saisir"],
             ["Bénéfice net", eur(r.beneficeNetSociete), "après IS"],
             ["Besoin de financement", eur(a.plan.besoins.total), `fonds propres ${pct(a.plan.besoins.total ? a.fin.fondsPropres / a.plan.besoins.total : 0)}`],
           ].map(([l, v, d]) => (
