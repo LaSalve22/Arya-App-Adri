@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { StatsPrix } from "@/lib/sources/dvf";
 import { eur, m2 } from "@/lib/format";
 import type { PropsOnglet } from "./types";
+import EtudesDuSecteur from "@/components/etude/EtudesDuSecteur";
 
 interface StatsCommune { total: number; global: StatsPrix; parAnnee: ({ annee: string } & StatsPrix)[] }
 
@@ -23,6 +24,7 @@ export default function Marche({ etat, fiche, comps }: PropsOnglet) {
   const surface = etat.caracteristiques.surface;
   return (
     <div className="pile">
+      {fiche?.codeInsee && <EtudesDuSecteur codeInsee={fiche.codeInsee} lon={fiche.lon} lat={fiche.lat} commune={fiche.parcelle.ok ? fiche.parcelle.data?.commune : undefined} />}
       <div className="carte pile">
         <div className="entete"><h2>Prix du secteur · {type.toLowerCase()}s</h2><span className="doux petit">Ventes DVF de la commune, 2021 à aujourd'hui</span></div>
         {err && <p className="erreur">{err}</p>}

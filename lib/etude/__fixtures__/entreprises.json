@@ -1,0 +1,11 @@
+{
+ "results": [
+  {"siren": "000000001", "nom_complet": "SOCIETE EXEMPLE 1", "date_creation": "1995-07-01", "categorie_entreprise": "PME", "tranche_effectif_salarie": "NN",
+   "siege": {"adresse": "12 RUE EXEMPLE 11100 NARBONNE", "commune": "11262"},
+   "dirigeants": [{"nom": "NE PAS GARDER", "annee_de_naissance": "1948"}],
+   "matching_etablissements": [{"adresse": "3 AVENUE EXEMPLE 11000 CARCASSONNE", "commune": "11069", "activite_principale": "68.10Z"}, {"adresse": "12 RUE EXEMPLE 11100 NARBONNE", "commune": "11262", "activite_principale": "68.10Z"}]},
+  {"siren": "000000002", "nom_complet": "SOCIETE EXEMPLE 2", "date_creation": "2021-03-15", "categorie_entreprise": null, "tranche_effectif_salarie": null,
+   "siege": {"adresse": "5 PLACE EXEMPLE 34000 MONTPELLIER", "commune": "34172"}, "matching_etablissements": []}
+ ],
+ "total_results": 2, "total_pages": 1
+}

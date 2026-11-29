@@ -8,6 +8,7 @@ import { NATURES_LOT, estimerLot, natureParDefaut, parUnite } from "@/lib/dvfLot
 import type { Offre } from "@/lib/projets";
 import type { EtatAnalyse } from "@/lib/etat";
 import { classeMarge, dateFr, eur, m2, pct } from "@/lib/format";
+import { cibleVelocite, margeAnnualisee } from "@/lib/bilan/velocite";
 
 export type EtatBilan = EtatAnalyse;
 
@@ -228,6 +229,7 @@ export default function Bilan({ etat, setEtat, bien }: { etat: EtatBilan; setEta
                       <option value={0.045}>4,5 % · marchand de biens, prudent</option>
                       <option value={0.03}>3 % · minimum avec engagement de revente</option>
                       <option value={0.08}>8 % · droit commun</option>
+                      {![0.045, 0.03, 0.08].includes(h.tauxNotaire) && <option value={h.tauxNotaire}>{pct(h.tauxNotaire)} · taux importé</option>}
                     </select>
                     <span className="num">{eur(r.foncier.notaire.ttc)}</span>
                   </span>
@@ -353,6 +355,23 @@ export default function Bilan({ etat, setEtat, bien }: { etat: EtatBilan; setEta
       <div className="collant pile">
         <div className="carte pile">
           <div className="entete"><h2>Rentabilité</h2><span className={`puce ${cls}`}>{pct(r.margeSurCA)} du CA</span></div>
+          {(() => {
+            const d = h.financement.dureeMois;
+            const vel = margeAnnualisee(r.margeSurCA, d);
+            const cible = cibleVelocite(etat);
+            return (
+              <div className="ligne" style={{ alignItems: "center", gap: 12 }}>
+                <div className="kpi" style={{ flex: 1 }}>
+                  <span className={`v ${vel == null ? "" : classeMarge(vel, cible)}`}>{vel == null ? "—" : `${pct(vel)}/an`}</span>
+                  <span className="l">Vélocité du cash · cible {pct(cible, 0)}/an</span>
+                </div>
+                <label className="champ" style={{ width: 120 }}>
+                  Portage (mois)
+                  <input type="number" min={1} step={1} value={d || ""} onChange={(e) => maj({ financement: { ...h.financement, dureeMois: Math.max(0, Math.round(Number(e.target.value) || 0)) } })} />
+                </label>
+              </div>
+            );
+          })()}
           <div className="grille3" style={{ gridTemplateColumns: "1fr 1fr" }}>
             <div className="kpi"><span className={`v ${cls}`}>{eur(r.beneficeBrut)}</span><span className="l">Bénéfice brut</span></div>
             <div className="kpi"><span className="v">{eur(r.beneficeNet)}</span><span className="l">Bénéfice net après IS</span></div>

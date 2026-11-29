@@ -4,6 +4,7 @@ import { calculerFinancement, planFinancement } from "./bilan/financement";
 import { calculerSortie } from "./bilan/profil";
 import { calculerResidencePrincipale } from "./bilan/residence";
 import { prixMaxPourMarge, sensibilite } from "./bilan/nego";
+import { velocite } from "./bilan/velocite";
 import type { EtatAnalyse } from "./etat";
 
 export function analyser(e: EtatAnalyse) {
@@ -19,7 +20,8 @@ export function analyser(e: EtatAnalyse) {
   const rp = calculerResidencePrincipale(h, e.rp);
   const prixMax = (["down", "moyen", "top"] as const).map((s) => ({ scenario: s, prix: prixMaxPourMarge(h, e.margeCible, s) }));
   const sens = e.prixAffiche > 0 ? sensibilite(h, e.prixAffiche) : [];
-  return { r, fin, plan, sortie, rp, prixMax, sens };
+  const vel = velocite(r, fin, plan, h.financement.dureeMois);
+  return { r, fin, plan, sortie, rp, prixMax, sens, vel };
 }
 
 export type Analyse = ReturnType<typeof analyser>;

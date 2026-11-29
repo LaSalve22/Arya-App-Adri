@@ -43,6 +43,8 @@ export interface EtatAnalyse {
   travauxPlan: PlanTravaux;
   /** Coûts saisis en % du montant des travaux : recalculés à chaque changement des travaux. */
   coutsPct?: Partial<Record<CleCout, number>>;
+  /** Marge annualisée visée (vélocité du cash), 0,3 = 30 %/an. Absente : 30 %. */
+  velociteCible?: number;
 }
 
 /** Coûts de l'onglet « Coûts techniques » qui peuvent être exprimés en % des travaux. */

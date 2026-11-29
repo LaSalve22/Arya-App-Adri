@@ -8,6 +8,7 @@ import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/cormorant-garamond/600.css";
 import "./globals.css";
 import { Monogramme } from "@/components/Logo";
+import { EnteteDroite, Garde } from "@/components/Session";
 
 export const viewport = { themeColor: "#000000", colorScheme: "dark" as const };
 
@@ -23,19 +24,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr">
       <body>
-        <header className="barre">
-          <Link href="/" className="logo" aria-label="MADRIMMO, accueil">
-            <Monogramme largeur={30} />
-            <span>MADRIMMO</span>
-          </Link>
-          <nav>
-            <Link href="/">Rechercher</Link>
-            <Link href="/projets">Projets</Link>
-            <Link href="/importer">Importer</Link>
-          </nav>
-          <span className="zone">Occitanie · données publiques en direct</span>
-        </header>
-        <main>{children}</main>
+        <Garde>
+          <header className="barre">
+            <Link href="/" className="logo" aria-label="MADRIMMO, tableau de bord">
+              <Monogramme largeur={30} />
+              <span>MADRIMMO</span>
+            </Link>
+            <nav>
+              <Link href="/"><span className="long">Tableau de bord</span><span className="court">Accueil</span></Link>
+              <Link href="/analyse">Analyse</Link>
+              <Link href="/marche">Marché</Link>
+              <Link href="/projets/mdb"><span className="long">Projets </span>MDB</Link>
+              <Link href="/projets/rp"><span className="long">Projets </span>RP</Link>
+              <Link href="/importer">Importer</Link>
+            </nav>
+            <EnteteDroite />
+          </header>
+          <main>{children}</main>
+        </Garde>
       </body>
     </html>
   );

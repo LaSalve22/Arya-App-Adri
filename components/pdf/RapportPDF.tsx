@@ -10,13 +10,14 @@ import type { Analyse } from "@/lib/analyse";
 import type { EtatAnalyse } from "@/lib/etat";
 import { LIBELLES_FORMES } from "@/lib/bilan/profil";
 import { LIBELLES_SOURCES } from "@/lib/bilan/financement";
+import { cibleVelocite } from "@/lib/bilan/velocite";
 import type { Comps, Fiche } from "@/components/onglets/types";
 
 // La police standard du PDF ne connaît pas les espaces fines insécables utilisées par Intl en français.
-const esp = (s: string) => s.replace(/[  ]/g, " ");
-const eur = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "-" : esp(new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v)) + " €");
-const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? "-" : esp((v * 100).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d })) + " %");
-const m2 = (v: number | null | undefined) => (v == null || !v ? "-" : esp(Math.round(v).toLocaleString("fr-FR")) + " €/m²");
+export const esp = (s: string) => s.replace(/[  ]/g, " ");
+export const eur = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "-" : esp(new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v)) + " €");
+export const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? "-" : esp((v * 100).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d })) + " %");
+export const m2 = (v: number | null | undefined) => (v == null || !v ? "-" : esp(Math.round(v).toLocaleString("fr-FR")) + " €/m²");
 
 // Polices de la charte, servies par l'appli (public/fonts).
 const origine = typeof window !== "undefined" ? window.location.origin : "";
@@ -31,7 +32,7 @@ const OR = "#7a7a7a";
 const GRIS = "#6b6b6b";
 const TRAIT = "#e0e0e0";
 
-const s = StyleSheet.create({
+export const s = StyleSheet.create({
   page: { padding: 36, paddingBottom: 48, fontSize: 9.5, fontFamily: "Inter", color: BLEU, lineHeight: 1.35 },
   entete: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", borderBottomWidth: 2, borderBottomColor: BLEU, paddingBottom: 6, marginBottom: 14 },
   logo: { flexDirection: "row", alignItems: "center", gap: 7 },
@@ -53,11 +54,11 @@ const s = StyleSheet.create({
   pied: { position: "absolute", bottom: 20, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: GRIS },
 });
 
-function L({ l, v, gras }: { l: string; v: string; gras?: boolean }) {
+export function L({ l, v, gras }: { l: string; v: string; gras?: boolean }) {
   return <View style={gras ? s.total : s.ligne}><Text>{l}</Text><Text>{v}</Text></View>;
 }
 
-function Entete({ titre }: { titre: string }) {
+export function Entete({ titre }: { titre: string }) {
   return (
     <View style={s.entete} fixed>
       <View style={s.logo}>
@@ -85,10 +86,13 @@ function Cachet({ largeur }: { largeur: number }) {
 
 /** Format du rapport : portrait A4 (smartphone, impression) ou paysage 16/9 (PC, écran, vidéoprojection). */
 export type FormatPDF = "portrait" | "paysage";
-const TAILLE_PAYSAGE: [number, number] = [960, 540];
-const pagePaysage = { paddingTop: 26, paddingHorizontal: 40, paddingBottom: 40 };
+export const TAILLE_PAYSAGE: [number, number] = [960, 540];
+export const pagePaysage = { paddingTop: 26, paddingHorizontal: 40, paddingBottom: 40 };
 
-function PageDeGarde({ libelle, sousTitre, format }: { libelle: string; sousTitre: string; format: FormatPDF }) {
+/** Société (1re ligne) et coordonnées du membre qui édite le dossier, saisies dans le profil. */
+export interface Signature { societe?: string; lignes: string[] }
+
+export function PageDeGarde({ libelle, sousTitre, format, signature, surtitre = "DOSSIER D'OPÉRATION" }: { libelle: string; sousTitre: string; format: FormatPDF; signature?: Signature; surtitre?: string }) {
   if (format === "paysage") {
     return (
       <Page size={TAILLE_PAYSAGE} style={[s.page, { flexDirection: "row", alignItems: "center", paddingHorizontal: 70, paddingVertical: 50, gap: 60 }]}>
@@ -97,11 +101,12 @@ function PageDeGarde({ libelle, sousTitre, format }: { libelle: string; sousTitr
           <Text style={{ position: "absolute", left: 0, right: 0, top: 170 * (272 / 280), textAlign: "center", fontFamily: "CormorantGras", fontSize: 15, letterSpacing: 3.8 }}>MADRIMMO</Text>
         </View>
         <View style={{ flex: 1, gap: 10 }}>
-          <Text style={{ fontSize: 8, letterSpacing: 2.4, color: GRIS }}>DOSSIER D'OPÉRATION</Text>
+          <Text style={{ fontSize: 8, letterSpacing: 2.4, color: GRIS }}>{surtitre}</Text>
           <Text style={{ fontFamily: "Cormorant", fontFeatureSettings: ["lnum"], fontSize: 36, lineHeight: 1.2 }}>{libelle}</Text>
           <Text style={{ color: GRIS, fontSize: 11 }}>{sousTitre}</Text>
           <View style={{ marginTop: 30, borderTopWidth: 0.8, borderTopColor: TRAIT, paddingTop: 10, gap: 3 }}>
-            <Text style={{ fontFamily: "Cormorant", fontSize: 14 }}>Marchand de biens · Occitanie</Text>
+            <Text style={{ fontFamily: "Cormorant", fontSize: 14 }}>{signature?.societe || "Marchand de biens · Occitanie"}</Text>
+            {signature?.lignes.map((l) => <Text key={l} style={s.petit}>{l}</Text>)}
             <Text style={s.petit}>Établi le {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</Text>
           </View>
         </View>
@@ -117,22 +122,23 @@ function PageDeGarde({ libelle, sousTitre, format }: { libelle: string; sousTitr
         </View>
       </View>
       <View style={{ alignItems: "center", gap: 10 }}>
-        <Text style={{ fontSize: 8, letterSpacing: 2.4, color: GRIS }}>DOSSIER D'OPÉRATION</Text>
+        <Text style={{ fontSize: 8, letterSpacing: 2.4, color: GRIS }}>{surtitre}</Text>
         <Text style={{ fontFamily: "Cormorant", fontFeatureSettings: ["lnum"], fontSize: 30, lineHeight: 1.25, textAlign: "center", maxWidth: 440, marginBottom: 4 }}>{libelle}</Text>
         <Text style={{ color: GRIS }}>{sousTitre}</Text>
       </View>
       <View style={{ alignItems: "center", gap: 4 }}>
-        <Text style={{ fontFamily: "Cormorant", fontSize: 13 }}>Marchand de biens · Occitanie</Text>
+        <Text style={{ fontFamily: "Cormorant", fontSize: 13 }}>{signature?.societe || "Marchand de biens · Occitanie"}</Text>
+        {signature?.lignes.map((l) => <Text key={l} style={s.petit}>{l}</Text>)}
         <Text style={s.petit}>Établi le {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</Text>
       </View>
     </Page>
   );
 }
 
-function Pied() {
+export function Pied({ texte = "Analyse indicative" }: { texte?: string }) {
   return (
     <View style={s.pied} fixed>
-      <Text>Analyse indicative établie le {new Date().toLocaleDateString("fr-FR")} · ne constitue pas un conseil fiscal ou juridique</Text>
+      <Text>{texte} établie le {new Date().toLocaleDateString("fr-FR")} · ne constitue pas un conseil fiscal ou juridique</Text>
       <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
     </View>
   );
@@ -156,8 +162,11 @@ function PlanParcelle({ fiche }: { fiche: Fiche | null }) {
   );
 }
 
-export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, vigilance, format = "portrait" }: {
+export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, vigilance, format = "portrait", motsCles, signature }: {
   etat: EtatAnalyse; a: Analyse; fiche: Fiche | null; comps: Comps | null; libelle: string; inclureRP: boolean; vigilance: string[]; format?: FormatPDF;
+  /** Données du projet (lib/import/pdfProjet), pour réimporter le PDF dans l'appli. */
+  motsCles?: string;
+  signature?: Signature;
 }) {
   const paysage = format === "paysage";
   const taille = paysage ? TAILLE_PAYSAGE : "A4";
@@ -189,8 +198,8 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
   const titre = `Dossier d'opération · ${libelle}`;
 
   return (
-    <Document title={`MADRIMMO - ${libelle}`} author="MADRIMMO" subject="Analyse d'opération marchand de biens">
-      <PageDeGarde format={format} libelle={libelle} sousTitre={[c.type, c.surface ? `${c.surface} m²` : "", pa?.commune].filter(Boolean).join(" · ")} />
+    <Document title={`MADRIMMO - ${libelle}`} author="MADRIMMO" subject="Analyse d'opération marchand de biens" keywords={motsCles}>
+      <PageDeGarde format={format} signature={signature} libelle={libelle} sousTitre={[c.type, c.surface ? `${c.surface} m²` : "", pa?.commune].filter(Boolean).join(" · ")} />
       {/* ---------- Page 1 : synthèse ---------- */}
       <Page size={taille} style={stylePage}>
         <Entete titre={titre} />
@@ -205,15 +214,16 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
         </View>
         <View style={[s.verdict, { backgroundColor: "#f2f2f2", borderLeftWidth: 3, borderLeftColor: bon ? "#000000" : "#9a9a9a" }]}>
           <Text style={{ fontFamily: "InterGras" }}>
-            {bon ? "Opération rentable" : "Opération à renégocier"} : marge de {pct(r.margeSurCA)} du chiffre d'affaires (cible {pct(etat.margeCible, 0)}).
+            {bon ? "Opération rentable" : "Opération à renégocier"} : marge de {pct(r.margeSurCA)} du chiffre d'affaires (cible {pct(etat.margeCible, 0)})
+            {a.vel ? `, soit ${pct(a.vel.margeAnnualisee)}/an sur ${a.vel.dureeMois} mois de portage (cible ${pct(cibleVelocite(etat), 0)}/an).` : "."}
           </Text>
         </View>
         <View style={s.kpis}>
           {[
             ["Prix d'achat", eur(h.prixAcquisition), etat.prixAffiche ? `affiché ${eur(etat.prixAffiche)}` : ""],
-            ["Coût technique TTC", eur(r.technique.total.ttc), "travaux, aléas, honoraires"],
             ["Prix de revente", eur(r.recettes.chiffreAffaires), `scénario ${sc[h.scenario]}`],
             ["Bénéfice brut", eur(r.beneficeBrut), `${pct(r.margeSurCA)} du CA`],
+            ["Vélocité du cash", a.vel ? `${pct(a.vel.margeAnnualisee)}/an` : "—", a.vel ? `${a.vel.dureeMois} mois de portage · cible ${pct(cibleVelocite(etat), 0)}/an` : "durée de portage à saisir"],
             ["Bénéfice net", eur(r.beneficeNetSociete), "après IS"],
             ["Besoin de financement", eur(a.plan.besoins.total), `fonds propres ${pct(a.plan.besoins.total ? a.fin.fondsPropres / a.plan.besoins.total : 0)}`],
           ].map(([l, v, d]) => (
@@ -282,7 +292,14 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
             <L l="Marge sur chiffre d'affaires" v={pct(r.margeSurCA)} />
             <L l="Marge sur prix de revient" v={pct(r.margeSurPrixRevient)} />
             <L l="Rendement des fonds propres" v={pct(r.rendementFondsPropres)} />
-            <L l="Durée de l'opération" v={`${h.financement.dureeMois} mois`} />
+            <L l="Durée de portage" v={`${h.financement.dureeMois} mois`} />
+            {a.vel && (
+              <>
+                <L l={`Marge annualisée (cible ${pct(cibleVelocite(etat), 0)}/an)`} v={`${pct(a.vel.margeAnnualisee)}/an`} gras />
+                <L l="Marge annualisée composée" v={`${pct(a.vel.margeComposee)}/an`} />
+                {a.vel.rendementCashAnnualise != null && <L l={`Rendement annualisé du cash engagé (${eur(a.vel.cashEngage)})`} v={`${pct(a.vel.rendementCashAnnualise)}/an`} />}
+              </>
+            )}
             {!paysage && sensibiliteNego}
           </View>
           {paysage && a.sens.length > 0 && <View style={[s.col, { flex: 0.9 }]}>{sensibiliteNego}</View>}
