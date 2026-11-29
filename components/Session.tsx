@@ -16,6 +16,7 @@ export function Garde({ children }: { children: React.ReactNode }) {
   const [pret, setPret] = useState(!supabaseActif);
   const [session, setSession] = useState<Session | null>(null);
   const [membre, setMembre] = useState<Membre | null | "refuse">(null);
+  const [erreurMembre, setErreurMembre] = useState<string | null>(null);
   const [recuperation, setRecuperation] = useState(false);
 
   useEffect(() => {
@@ -33,8 +34,12 @@ export function Garde({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const sb = supabase();
     if (!sb || !session) { setMembre(null); return; }
-    sb.from("membres").select("email, nom").eq("email", session.user.email ?? "").maybeSingle()
-      .then(({ data }) => setMembre(data ? (data as Membre) : "refuse"));
+    // ilike : comparaison sans tenir compte des majuscules ; une erreur de lecture est affichée telle quelle.
+    sb.from("membres").select("email, nom").ilike("email", session.user.email ?? "").maybeSingle()
+      .then(({ data, error }) => {
+        setErreurMembre(error ? error.message : null);
+        setMembre(data ? (data as Membre) : "refuse");
+      });
   }, [session]);
 
   const deconnecter = async () => { await supabase()?.auth.signOut(); setSession(null); };
@@ -49,6 +54,9 @@ export function Garde({ children }: { children: React.ReactNode }) {
       <div className="carte pile" style={{ maxWidth: 460, margin: "40px auto" }}>
         <h2>Compte non autorisé</h2>
         <p>{session.user.email} n'a pas accès à MADRIMMO. Seuls les comptes d'Adrien et de Maëva sont autorisés.</p>
+        {erreurMembre
+          ? <p className="erreur petit">Lecture de la table « membres » impossible : {erreurMembre}</p>
+          : <p className="doux petit">Cet e-mail ne figure pas dans la table « membres » de Supabase.</p>}
         <div><button className="btn" onClick={deconnecter}>Se déconnecter</button></div>
       </div>
     );

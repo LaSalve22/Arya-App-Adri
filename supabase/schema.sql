@@ -12,7 +12,7 @@ on conflict (email) do nothing;
 
 create or replace function est_membre() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from membres where email = auth.jwt() ->> 'email');
+  select exists (select 1 from membres where lower(email) = lower(auth.jwt() ->> 'email'));
 $$;
 
 create table if not exists projets (
