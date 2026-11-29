@@ -37,6 +37,16 @@ describe("conversion projet ↔ ligne Supabase", () => {
     expect(p).toMatchObject({ type: "RP", etape: "habite" });
   });
 
+  it("projet privé : envoyé et relu ; absent tant qu'il n'est pas choisi", () => {
+    const id = "6f1c1a2e-1b2c-4d3e-8f90-123456789abc";
+    expect("prive" in versLigne(suivreProjet(projet(id)))).toBe(false);
+    const l = versLigne({ ...suivreProjet(projet(id)), prive: true });
+    expect(l.prive).toBe(true);
+    const r = depuisLigne({ ...l, id, bp_initial: null, cree_par: "a@b.fr", cree_le: "2026-11-29T08:00:00Z", maj_le: "2026-11-29T08:00:00Z" } as LigneProjet);
+    expect(r.prive).toBe(true);
+    expect((l.donnees as unknown as Record<string, unknown>).prive).toBeUndefined();
+  });
+
   it("une RP ne reçoit pas l'étape « analyse », propre au MDB", () => {
     expect(suivreProjet(projet(), "RP", "analyse").etape).toBe("visite");
     expect(suivreProjet(projet(), "MDB", "analyse").etape).toBe("analyse");

@@ -24,7 +24,7 @@ import { completerOptionsRP } from "@/lib/bilan/residence";
 import type { Lot } from "@/lib/bilan/types";
 import { estimerLot, natureParDefaut } from "@/lib/dvfLots";
 import { nouvelId } from "@/lib/projets";
-import { ConflitProjet, enregistrerSuivi, lireSuivi } from "@/lib/depot/projets";
+import { ConflitProjet, depotPartage, enregistrerSuivi, lireSuivi } from "@/lib/depot/projets";
 import { suivreProjet, type ProjetSuivi } from "@/lib/depot/conversion";
 import { libelleEtape, type TypeProjet } from "@/lib/pipeline";
 import { dateFr } from "@/lib/format";
@@ -66,6 +66,7 @@ function Analyse() {
   const [onglet, setOnglet] = useState<Onglet>("bien");
   const [projet, setProjet] = useState<ProjetSuivi | null>(null);
   const [typeNouveau, setTypeNouveau] = useState<TypeProjet>("MDB");
+  const [priveNouveau, setPriveNouveau] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [fiche, setFiche] = useState<Fiche | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -234,7 +235,9 @@ function Analyse() {
       coutsPct: etat.coutsPct,
       creeLe: projet?.creeLe ?? new Date().toISOString(),
       majLe: new Date().toISOString(),
-      ...(projet ? { type: projet.type, etape: projet.etape, archive: projet.archive, motifArchive: projet.motifArchive, creePar: projet.creePar } : {}),
+      ...(projet
+        ? { type: projet.type, etape: projet.etape, archive: projet.archive, motifArchive: projet.motifArchive, creePar: projet.creePar, prive: projet.prive }
+        : priveNouveau ? { prive: true } : {}),
     }, projet?.type ?? typeNouveau, projet?.etape ?? "analyse");
     setEnCours(true); setMessage(null); setErr(null);
     try {
@@ -264,6 +267,12 @@ function Analyse() {
           <div className="ligne">
             {message && <span className="puce bon">{message}</span>}
             {projet && <span className="puce">{projet.type} · {projet.archive ? "Archivé" : libelleEtape(projet.type, projet.etape)}</span>}
+            {projet?.prive && <span className="puce" title="Visible par toi seul. Pour le partager : Projets MDB ou RP → « Partager avec l'associé ».">🔒 Privé</span>}
+            {!projet && depotPartage() && (
+              <label className="ligne petit" title="Visible par toi seul, comme un brouillon : tu pourras le partager ensuite depuis la liste des projets.">
+                <input type="checkbox" checked={priveNouveau} onChange={(e) => setPriveNouveau(e.target.checked)} /> Privé
+              </label>
+            )}
             {!projet && (
               <div className="segments" role="radiogroup" aria-label="Type de projet">
                 {(["MDB", "RP"] as TypeProjet[]).map((t) => (

@@ -64,7 +64,7 @@ export default function TableauDeBord() {
                   {projets.slice(0, 6).map((p) => (
                     <tr key={p.id}>
                       <td><Link href={`/bien?projet=${p.id}`}>{p.titre}</Link></td>
-                      <td><span className="puce">{p.type}</span></td>
+                      <td><span className="puce">{p.type}</span>{p.prive && <span className="puce" style={{ marginLeft: 4 }} title="Visible par toi seul">🔒</span>}</td>
                       <td>{p.archive ? "Archivé" : libelleEtape(p.type, p.etape)}</td>
                       <td className="n">{dateFr(p.majLe)}</td>
                     </tr>

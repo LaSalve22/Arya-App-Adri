@@ -7,8 +7,15 @@ import { enregistrerSuivi, listerSuivis, supprimerSuivi, depotPartage } from "@/
 import type { ProjetSuivi } from "@/lib/depot/conversion";
 import { ARCHIVES, LIBELLES_TYPES, etapesDe, libelleEtape, type TypeProjet } from "@/lib/pipeline";
 import { classeMarge, dateFr, eur, pct } from "@/lib/format";
+import { useSession } from "@/components/Session";
+
+/** Le membre connecté a créé ce projet (seul lui peut le rendre privé ou le partager). */
+export const estCreateur = (p: ProjetSuivi, email: string | null | undefined) =>
+  !!email && !!p.creePar && p.creePar.toLowerCase() === email.toLowerCase();
 
 export default function ListeProjets({ type }: { type: TypeProjet }) {
+  const { session } = useSession();
+  const moi = session?.user.email;
   const [projets, setProjets] = useState<ProjetSuivi[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [archives, setArchives] = useState(false);
@@ -29,6 +36,16 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
       );
       charger();
     } catch (e) { setErr((e as Error).message); }
+  }
+
+  async function basculerPrive(p: ProjetSuivi) {
+    try {
+      await enregistrerSuivi({ ...p, prive: !p.prive }, { evenement: p.prive ? "partage" : "prive" });
+      charger();
+    } catch (e) {
+      const m = (e as Error).message;
+      setErr(/prive/i.test(m) && /column|schema/i.test(m) ? "La base n'a pas encore l'option « privé » : lance le script SQL des projets privés dans Supabase." : m);
+    }
   }
 
   async function supprimer(id: string) {
@@ -69,7 +86,14 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
                 const r = calculerBilan(p.hypotheses);
                 return (
                   <tr key={p.id}>
-                    <td><Link href={`/bien?projet=${p.id}`}>{p.titre}</Link><div className="doux petit">{p.typeBien}{p.surface ? ` · ${p.surface} m²` : ""}</div></td>
+                    <td>
+                      <Link href={`/bien?projet=${p.id}`}>{p.titre}</Link>
+                      {p.prive && <span className="puce" style={{ marginLeft: 6 }} title="Visible par toi seul">🔒 Privé</span>}
+                      <div className="doux petit">{p.typeBien}{p.surface ? ` · ${p.surface} m²` : ""}</div>
+                      {depotPartage() && estCreateur(p, moi) && (
+                        <button className="lien petit" onClick={() => basculerPrive(p)}>{p.prive ? "Partager avec l'associé" : "Rendre privé"}</button>
+                      )}
+                    </td>
                     <td>
                       <select value={p.archive ? p.motifArchive ?? "abandonne" : p.etape} onChange={(e) => changerEtape(p, e.target.value)} aria-label={`Étape de ${p.titre}`}>
                         {etapes.map((e) => <option key={e.cle} value={e.cle}>{e.libelle}</option>)}

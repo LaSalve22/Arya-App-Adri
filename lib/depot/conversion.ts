@@ -9,6 +9,8 @@ export interface ProjetSuivi extends Projet {
   archive: boolean;
   motifArchive: string | null;
   creePar: string | null;
+  /** Visible seulement par son créateur (base partagée). Absent : la base n'a pas encore la colonne, ou jamais choisi. */
+  prive?: boolean;
 }
 
 export interface LigneProjet {
@@ -25,6 +27,7 @@ export interface LigneProjet {
   donnees: Projet;
   bp_initial: unknown;
   cree_par: string | null;
+  prive?: boolean;
   cree_le: string;
   maj_le: string;
 }
@@ -33,9 +36,11 @@ const estUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 
 /** Ligne à insérer ou mettre à jour. Un identifiant local (ancien format) laisse la base en créer un. */
 export function versLigne(p: ProjetSuivi): Omit<LigneProjet, "id" | "cree_le" | "maj_le" | "cree_par" | "bp_initial"> & { id?: string } {
-  const { type, etape, archive, motifArchive, creePar: _c, ...donnees } = p;
+  const { type, etape, archive, motifArchive, creePar: _c, prive, ...donnees } = p;
   return {
     ...(estUuid(p.id) ? { id: p.id } : {}),
+    // Envoyé seulement s'il est connu : la base sans la colonne « prive » continue de fonctionner.
+    ...(prive !== undefined ? { prive } : {}),
     type,
     titre: p.titre,
     adresse: p.adresse ?? null,
@@ -63,6 +68,7 @@ export function depuisLigne(l: LigneProjet): ProjetSuivi {
     archive: l.archive,
     motifArchive: l.motif_archive,
     creePar: l.cree_par,
+    ...(l.prive !== undefined ? { prive: l.prive } : {}),
     creeLe: l.cree_le,
     majLe: l.maj_le,
   };

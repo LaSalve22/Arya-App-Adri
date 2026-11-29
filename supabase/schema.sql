@@ -63,5 +63,5 @@ begin new.maj_le = now(); return new; end; $$;
 drop trigger if exists touche_maj on projets;
 create trigger touche_maj before update on projets for each row execute function touche_maj();
 
--- Suite : 02-profil-societe-dossier.sql (profil, société, dossier de pièces).
+-- Suite : 02-profil-societe-dossier.sql (profil, société, dossier de pièces), puis 03-projets-prives.sql.
 -- Authentication → Sign In / Providers : désactiver les inscriptions ; créer les 2 comptes à la main (Auto Confirm).
