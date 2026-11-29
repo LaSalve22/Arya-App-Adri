@@ -22,7 +22,11 @@ import { profilParDefaut } from "@/lib/bilan/profil";
 import { completerOptionsRP } from "@/lib/bilan/residence";
 import type { Lot } from "@/lib/bilan/types";
 import { estimerLot, natureParDefaut } from "@/lib/dvfLots";
-import { enregistrerProjet, lireProjet, nouvelId, type Projet } from "@/lib/projets";
+import { nouvelId } from "@/lib/projets";
+import { ConflitProjet, enregistrerSuivi, lireSuivi } from "@/lib/depot/projets";
+import { suivreProjet, type ProjetSuivi } from "@/lib/depot/conversion";
+import { libelleEtape, type TypeProjet } from "@/lib/pipeline";
+import { dateFr } from "@/lib/format";
 
 const ONGLETS = [
   ["recherche", "Recherche"],
@@ -57,7 +61,9 @@ function Analyse() {
   const cle = sp.toString();
   const projetId = sp.get("projet");
   const [onglet, setOnglet] = useState<Onglet>("bien");
-  const [projet, setProjet] = useState<Projet | null>(null);
+  const [projet, setProjet] = useState<ProjetSuivi | null>(null);
+  const [typeNouveau, setTypeNouveau] = useState<TypeProjet>("MDB");
+  const [enCours, setEnCours] = useState(false);
   const [fiche, setFiche] = useState<Fiche | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [comps, setComps] = useState<Comps | null>(null);
@@ -89,7 +95,14 @@ function Analyse() {
     setComps(null);
     setErr(null);
     setMessage(null);
-    const p = projetId ? lireProjet(projetId) : null;
+    let annule = false;
+    (async () => {
+    let p: ProjetSuivi | null = null;
+    if (projetId) {
+      try { p = await lireSuivi(projetId); } catch (e) { setErr((e as Error).message); return; }
+      if (annule) return;
+      if (!p) { setErr("Projet introuvable (supprimé, ou enregistré sur un autre appareil)."); return; }
+    }
     setProjet(p);
     const base = etatParDefaut();
     if (p) {
@@ -148,6 +161,8 @@ function Analyse() {
         setFiche(d);
       })
       .catch((e) => setErr(e.message));
+    })();
+    return () => { annule = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle]);
 
@@ -188,9 +203,9 @@ function Analyse() {
   const libelle =
     projet?.adresse ?? sp.get("label") ?? (fiche?.parcelle.ok && fiche.parcelle.data ? `Parcelle ${fiche.parcelle.data.section} ${fiche.parcelle.data.numero}, ${fiche.parcelle.data.commune}` : "Bien");
 
-  function sauvegarder() {
+  async function sauvegarder(forcer = false) {
     if (!etat || !fiche) return;
-    const p: Projet = {
+    const p: ProjetSuivi = suivreProjet({
       id: projet?.id ?? nouvelId(),
       titre: projet?.titre ?? libelle,
       adresse: libelle,
@@ -211,11 +226,21 @@ function Analyse() {
       coutsPct: etat.coutsPct,
       creeLe: projet?.creeLe ?? new Date().toISOString(),
       majLe: new Date().toISOString(),
-    };
-    enregistrerProjet(p);
-    setProjet(p);
-    setMessage("Projet enregistré.");
-    if (!projetId) router.replace(`/bien?projet=${p.id}#${onglet}`);
+      ...(projet ? { type: projet.type, etape: projet.etape, archive: projet.archive, motifArchive: projet.motifArchive, creePar: projet.creePar } : {}),
+    }, projet?.type ?? typeNouveau, projet?.etape ?? "analyse");
+    setEnCours(true); setMessage(null); setErr(null);
+    try {
+      const r = await enregistrerSuivi(p, { majAttendue: projet?.majLe, forcer });
+      setProjet(r);
+      setMessage(projet ? "Projet mis à jour." : `Projet ${r.type} enregistré.`);
+      if (projetId !== r.id) router.replace(`/bien?projet=${r.id}#${onglet}`);
+    } catch (e) {
+      if (e instanceof ConflitProjet) {
+        const qui = `le ${dateFr(e.majDistante)} à ${new Date(e.majDistante).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+        if (window.confirm(`Ce projet a été modifié par ailleurs ${qui}.\n\nOK : écraser avec ta version.\nAnnuler : garder la version enregistrée (recharge la page pour la voir).`)) { setEnCours(false); return sauvegarder(true); }
+        setErr("Enregistrement annulé : recharge la page pour voir la dernière version.");
+      } else setErr((e as Error).message);
+    } finally { setEnCours(false); }
   }
 
   const props: PropsOnglet | null = etat && a ? { etat, setEtat, a, fiche, comps, libelle } : null;
@@ -230,7 +255,15 @@ function Analyse() {
         {!sansBien && (
           <div className="ligne">
             {message && <span className="puce bon">{message}</span>}
-            <button className="btn principal" onClick={sauvegarder} disabled={!etat || !fiche}>{projet ? "Mettre à jour le projet" : "Enregistrer en projet"}</button>
+            {projet && <span className="puce">{projet.type} · {projet.archive ? "Archivé" : libelleEtape(projet.type, projet.etape)}</span>}
+            {!projet && (
+              <div className="segments" role="radiogroup" aria-label="Type de projet">
+                {(["MDB", "RP"] as TypeProjet[]).map((t) => (
+                  <button key={t} type="button" role="radio" aria-checked={typeNouveau === t} className={typeNouveau === t ? "actif" : ""} onClick={() => setTypeNouveau(t)}>{t}</button>
+                ))}
+              </div>
+            )}
+            <button className="btn principal" onClick={() => sauvegarder()} disabled={!etat || !fiche || enCours}>{enCours ? "Enregistrement…" : projet ? "Mettre à jour le projet" : `Enregistrer en projet ${typeNouveau}`}</button>
           </div>
         )}
       </div>

@@ -226,3 +226,14 @@ a.btn { display: inline-block; font-weight: 600; color: var(--texte); border: 1p
 a.btn:hover { border-color: #fff; }
 a.btn.principal { background: #fff; color: #000; border-color: #fff; }
 a.btn.principal:active { cursor: grabbing; }
+
+/* Menus : libellés courts sur petit écran ; compte connecté ; écran de connexion */
+header.barre nav .court { display: none; }
+@media (max-width: 720px) {
+  header.barre nav .long { display: none; }
+  header.barre nav .court { display: inline; }
+}
+header.barre .compte { display: flex; gap: 10px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--texte); }
+@media (max-width: 520px) { header.barre .compte { display: flex; font-size: 12px; } }
+.connexion { max-width: 380px; margin: 12vh auto 0; }
+.marque-connexion { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 26px; letter-spacing: .16em; }

@@ -23,6 +23,17 @@ Tests du moteur de calcul : `npm test`.
 3. Dans « Environment Variables », ajouter `MADRIMMO_JETON` avec une longue valeur aléatoire (au moins 16 caractères, gardée secrète).
 4. Déployer. Aucune clé d'API n'est nécessaire : toutes les sources sont publiques.
 
+## Base partagée et connexion (Supabase, en test)
+
+Sans variables Supabase, l'appli fonctionne comme avant : pas de connexion, projets enregistrés dans le navigateur.
+Avec les deux variables, la connexion est demandée dès l'ouverture et les projets MDB et RP sont partagés entre les membres.
+
+- `NEXT_PUBLIC_SUPABASE_URL` : adresse du projet Supabase
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` : clé publique « anon » (la sécurité repose sur les règles RLS)
+
+Pendant la phase de test, ces variables sont déclarées dans Vercel **uniquement pour l'environnement Preview**.
+Le schéma de la base est dans `supabase/schema.sql`.
+
 ## Connecteur Claude (l'IA de ton abonnement, sans coût en plus)
 
 L'appli expose un serveur MCP à l'adresse `https://<ton-projet>.vercel.app/api/mcp/<MADRIMMO_JETON>`.
