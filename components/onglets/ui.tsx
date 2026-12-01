@@ -56,3 +56,23 @@ export function Bandeau({ a, margeCible, etat, setEtat }: { a: Analyse; margeCib
     </div>
   );
 }
+
+/** Bandeau du parcours résidence principale : prix d'achat modifiable, mensualité, apport, revenus requis, gain net à la revente. */
+export function BandeauRP({ a, etat, setEtat }: { a: Analyse; etat: EtatAnalyse; setEtat: (e: EtatAnalyse) => void }) {
+  const q = a.rp;
+  const n = q.gainNet <= 0 ? "mauvais" : q.margeSurRevente >= 0.1 ? "bon" : "moyen";
+  return (
+    <div className="bandeau">
+      <div className="bandeau-prix">
+        <label htmlFor="prix-bandeau-rp"><small>prix d'achat</small></label>
+        <input id="prix-bandeau-rp" type="number" step={1000} value={etat.hypotheses.prixAcquisition || ""} placeholder="à saisir"
+          onChange={(e) => setEtat({ ...etat, hypotheses: { ...etat.hypotheses, prixAcquisition: Number(e.target.value) || 0 } })} />
+      </div>
+      <div className="bandeau-velocite"><span className={`puce ${n}`}>{eur(q.gainNet)}</span><small>gain net à la revente · {q.dureeMois} mois</small></div>
+      <div><strong>{eur(q.banque.mensualiteTotale)}</strong><small>mensualité, {etat.rp.dureePretAns ?? 20} ans</small></div>
+      <div><strong>{eur(q.banque.apport)}</strong><small>apport</small></div>
+      <div><strong>{eur(q.banque.revenuMinimum)}</strong><small>revenus nets requis / mois</small></div>
+      <div><strong className={n}>{pct(q.margeSurRevente)}</strong><small>marge sur la revente</small></div>
+    </div>
+  );
+}

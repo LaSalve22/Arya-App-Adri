@@ -1,21 +1,57 @@
+/* MADRIMMO : thème clair (ivoire, graphite) et sombre (noir), touche chrome sur tout ce qui se clique.
+   Les couleurs vert / orange / rouge sont réservées aux niveaux (marges, vélocité, DPE). */
 :root {
-  /* MADRIMMO : noir et blanc, sobre. Seules les marges (bon / moyen / mauvais) et les DPE gardent une couleur, parce qu'elles portent l'information. */
-  --fond: #000000;
-  --carte: #0b0b0b;
-  --champ: #121212;
-  --texte: #f5f5f5;
-  --doux: #8c8c8c;
-  --trait: #232323;
-  --accent: #ffffff;
-  --accent-fond: #1a1a1a;
-  --sur-accent: #000000;
-  --bleu: #e6e6e6;
-  --bon: #7fc8a0;
-  --bon-fond: #10241a;
-  --moyen: #d9b26a;
-  --moyen-fond: #2a2213;
-  --mauvais: #e58a7a;
-  --mauvais-fond: #2c1512;
+  --fond: #f6f5f2;
+  --carte: #ffffff;
+  --champ: #fbfaf8;
+  --texte: #1c1c1e;
+  --doux: #6e6e73;
+  --trait: #e4e2dd;
+  --trait-fort: #cfcdc7;
+  --accent: #1c1c1e;
+  --accent-fond: #efede8;
+  --sur-accent: #ffffff;
+  --bleu: #1c1c1e;
+  --bon: #2f8a5b;
+  --bon-fond: #e7f3ec;
+  --moyen: #b7791f;
+  --moyen-fond: #fbf1e1;
+  --mauvais: #c0453a;
+  --mauvais-fond: #fbe9e6;
+  --entete: rgba(255, 255, 255, .88);
+  --argent: #b4b7bb;
+  --chrome: linear-gradient(135deg, #f3f4f5 0%, #c4c7cb 30%, #ffffff 50%, #a9acb1 74%, #e2e3e5 100%);
+  --chrome-bord: linear-gradient(135deg, #d5d7da 0%, #8f9297 32%, #f1f1f2 52%, #7f8287 74%, #c6c8cb 100%);
+  --sur-chrome: #1c1c1e;
+  --ombre: 0 1px 2px rgba(28, 28, 30, .06), 0 4px 14px rgba(28, 28, 30, .04);
+  --logo-1: #5c5f63; --logo-2: #b9bcc0; --logo-3: #4a4d51; --logo-4: #a3a6aa; --logo-5: #66696d;
+  --carte-filtre: none;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #000000; --carte: #0b0b0b; --champ: #121212; --texte: #f5f5f5; --doux: #8c8c8c; --trait: #232323; --trait-fort: #3a3a3a;
+    --accent: #f5f5f5; --accent-fond: #1a1a1a; --sur-accent: #000000; --bleu: #e6e6e6;
+    --bon: #7fc8a0; --bon-fond: #10241a; --moyen: #d9b26a; --moyen-fond: #2a2213; --mauvais: #e58a7a; --mauvais-fond: #2c1512;
+    --entete: rgba(0, 0, 0, .88); --argent: #55585c;
+    --chrome: linear-gradient(135deg, #e9eaec 0%, #a9acb0 30%, #f6f6f7 50%, #8f9297 74%, #d4d6d9 100%);
+    --chrome-bord: linear-gradient(135deg, #4b4e52 0%, #b9bbbe 30%, #5e6165 52%, #d9dadc 74%, #474a4e 100%);
+    --ombre: none;
+    --logo-1: #6e6e6e; --logo-2: #f7f7f7; --logo-3: #8a8a8a; --logo-4: #e8e8e8; --logo-5: #9a9a9a;
+    --carte-filtre: grayscale(1) invert(1) brightness(.85) contrast(.9);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fond: #000000; --carte: #0b0b0b; --champ: #121212; --texte: #f5f5f5; --doux: #8c8c8c; --trait: #232323; --trait-fort: #3a3a3a;
+  --accent: #f5f5f5; --accent-fond: #1a1a1a; --sur-accent: #000000; --bleu: #e6e6e6;
+  --bon: #7fc8a0; --bon-fond: #10241a; --moyen: #d9b26a; --moyen-fond: #2a2213; --mauvais: #e58a7a; --mauvais-fond: #2c1512;
+  --entete: rgba(0, 0, 0, .88); --argent: #55585c;
+  --chrome: linear-gradient(135deg, #e9eaec 0%, #a9acb0 30%, #f6f6f7 50%, #8f9297 74%, #d4d6d9 100%);
+  --chrome-bord: linear-gradient(135deg, #4b4e52 0%, #b9bbbe 30%, #5e6165 52%, #d9dadc 74%, #474a4e 100%);
+  --ombre: none;
+  --logo-1: #6e6e6e; --logo-2: #f7f7f7; --logo-3: #8a8a8a; --logo-4: #e8e8e8; --logo-5: #9a9a9a;
+  --carte-filtre: grayscale(1) invert(1) brightness(.85) contrast(.9);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -37,15 +73,15 @@ h3 { font-size: 14px; }
 .petit { font-size: 12px; }
 
 header.barre {
-  background: #000; color: #fff; padding: 12px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--trait);
+  background: var(--entete); color: var(--texte); padding: 12px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--trait); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
   display: flex; align-items: center; gap: 24px; position: sticky; top: 0; z-index: 1000;
 }
-header.barre .logo { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+header.barre .logo { display: flex; align-items: center; gap: 10px; color: var(--texte); text-decoration: none; }
 header.barre .logo span { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 21px; letter-spacing: .16em; line-height: 1; }
 header.barre nav { display: flex; gap: 16px; }
-header.barre nav a { color: #9a9a9a; text-decoration: none; font-weight: 500; letter-spacing: .04em; }
-header.barre nav a:hover { color: #fff; }
-header.barre .zone { margin-left: auto; font-size: 11px; color: #6b6b6b; letter-spacing: .08em; text-transform: uppercase; }
+header.barre nav a { color: var(--doux); text-decoration: none; font-weight: 500; letter-spacing: .04em; }
+header.barre nav a:hover { color: var(--texte); }
+header.barre .zone { margin-left: auto; font-size: 11px; color: var(--doux); letter-spacing: .08em; text-transform: uppercase; }
 
 main { max-width: 1280px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left)) 60px; }
 .carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 16px; }
@@ -132,7 +168,6 @@ details.bloc > div { padding: 0 14px 14px; }
 /* ----- Onglets d'analyse ----- */
 .barre-onglets { position: sticky; top: 52px; z-index: 900; background: var(--fond); display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; border-bottom: 1px solid var(--trait); scrollbar-width: thin; }
 .barre-onglets button { flex: none; background: var(--carte); border: 1px solid var(--trait); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--doux); cursor: pointer; white-space: nowrap; }
-.barre-onglets button[aria-selected="true"] { background: #fff; color: #000; border-color: #fff; }
 .bandeau { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 10px 14px; }
 .bandeau > div { display: grid; gap: 2px; min-width: 0; }
 .bandeau strong { font-variant-numeric: tabular-nums; font-size: 15px; }
@@ -147,29 +182,28 @@ details.bloc > div { padding: 0 14px 14px; }
 h1, h2 { font-weight: 600; letter-spacing: -.01em; }
 h1 { font-size: 24px; }
 .carte { border-color: var(--trait); }
-table.t tr.total td { border-top-color: #fff; }
-.curseur { accent-color: #fff; }
-a { color: #fff; text-underline-offset: 3px; }
-button.lien { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.barre-onglets button { background: transparent; border-color: #2a2a2a; color: #9a9a9a; }
-.barre-onglets button:hover { color: #fff; border-color: #555; }
+table.t tr.total td { border-top-color: var(--texte); }
+.curseur { accent-color: var(--argent); }
+a { color: var(--texte); text-underline-offset: 3px; text-decoration-color: var(--argent); }
+button.lien { color: var(--texte); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--argent); }
+.barre-onglets button { background: transparent; border-color: var(--trait); color: var(--doux); }
+.barre-onglets button:hover { color: var(--texte); border-color: var(--argent); }
 .verdict { border: 1px solid var(--trait); }
-.carte-map { border-color: var(--trait); background: #111; }
-.carte-map .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.85) contrast(.9); }
-.leaflet-container { background: #111; font: inherit; }
-.leaflet-control-attribution { background: rgba(0,0,0,.6) !important; color: #777 !important; }
-.leaflet-control-attribution a { color: #aaa !important; }
-.leaflet-bar a { background: #111 !important; color: #fff !important; border-color: #333 !important; }
-.leaflet-tooltip { background: #111; color: #fff; border-color: #333; }
-.leaflet-tooltip-top:before { border-top-color: #111; }
-::selection { background: #fff; color: #000; }
-.barre-onglets button[aria-selected="true"], .barre-onglets button[aria-selected="true"]:hover { background: #fff; color: #000; border-color: #fff; }
+.carte-map { border-color: var(--trait); background: var(--champ); }
+.carte-map .leaflet-tile-pane { filter: var(--carte-filtre); }
+.leaflet-container { background: var(--champ); font: inherit; }
+.leaflet-control-attribution { background: var(--entete) !important; color: var(--doux) !important; }
+.leaflet-control-attribution a { color: var(--doux) !important; }
+.leaflet-bar a { background: var(--carte) !important; color: var(--texte) !important; border-color: var(--trait) !important; }
+.leaflet-tooltip { background: var(--carte); color: var(--texte); border-color: var(--trait); }
+.leaflet-tooltip-top:before { border-top-color: var(--carte); }
+::selection { background: var(--texte); color: var(--fond); }
 
 /* ---------- Onglet Travaux ---------- */
 .dictee { display: inline-flex; align-items: center; gap: 8px; }
 .puce.enregistre { background: var(--mauvais-fond); color: var(--texte); }
 button.forfait { text-align: left; display: grid; gap: 6px; padding: 14px; border-radius: 10px; border: 1px solid var(--trait); background: var(--champ); color: var(--texte); font: inherit; cursor: pointer; min-width: 0; }
-button.forfait:hover { border-color: #4a4a4a; }
+button.forfait:hover { border-color: var(--argent); }
 button.forfait.actif { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 button.forfait .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .segments { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -177,8 +211,8 @@ button.forfait .v { font-size: 22px; font-weight: 700; font-variant-numeric: tab
 .segments button.actif { background: var(--accent); color: var(--sur-accent); border-color: var(--accent); }
 tr.sous-titre td { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--doux); padding-top: 14px; }
 .jauge { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 44px; gap: 10px; align-items: center; }
-.jauge .piste { position: relative; height: 8px; border-radius: 4px; background: #1d1d1d; }
-.jauge .rempli { height: 100%; border-radius: 4px; background: #8c8c8c; }
+.jauge .piste { position: relative; height: 8px; border-radius: 4px; background: var(--accent-fond); }
+.jauge .rempli { height: 100%; border-radius: 4px; background: var(--argent); }
 .jauge .rempli.atteint { background: var(--moyen); }
 .jauge .seuil { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texte); }
 details.demarche { border: 1px solid var(--trait); border-radius: 8px; padding: 10px 12px; background: var(--champ); }
@@ -195,8 +229,8 @@ details.demarche > p { margin: 8px 0 0; }
   .barre-onglets { flex-direction: column; gap: 2px; position: sticky; top: 72px; overflow: visible; padding: 0 18px 0 0; border-bottom: 0; border-right: 1px solid var(--trait); max-height: calc(100vh - 90px); overflow-y: auto; }
   .barre-onglets button, .barre-onglets button:hover { display: flex; gap: 10px; align-items: baseline; text-align: left; white-space: normal; border-radius: 8px; border-color: transparent; padding: 8px 10px; font-size: 13.5px; }
   .barre-onglets button:hover { background: var(--carte); }
-  .barre-onglets .etape { display: inline; font-size: 10.5px; letter-spacing: .08em; color: #6b6b6b; font-variant-numeric: tabular-nums; }
-  .barre-onglets button[aria-selected="true"] .etape { color: #555; }
+  .barre-onglets .etape { display: inline; font-size: 10.5px; letter-spacing: .08em; color: var(--doux); font-variant-numeric: tabular-nums; }
+  .barre-onglets button[aria-selected="true"] .etape { color: var(--sur-chrome); opacity: .6; }
   .bandeau { position: sticky; top: 64px; z-index: 800; }
   .disposition-bilan { grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; }
   .collant { top: 150px; }
@@ -240,7 +274,7 @@ header.barre .compte { display: flex; gap: 10px; align-items: center; text-trans
 
 /* Import d'un fichier (Excel, PDF, sauvegarde) */
 .depot-fichier { border: 1px dashed var(--trait); border-radius: 10px; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
-.depot-fichier.survol { border-color: var(--accent); background: rgba(255, 255, 255, 0.04); }
+.depot-fichier.survol { border-color: var(--argent); background: var(--accent-fond); }
 
 /* Vélocité du cash : indicateur mis en avant dans le bandeau */
 .bandeau-velocite .puce { font-size: 15px; padding: 4px 10px; font-weight: 600; }
@@ -260,3 +294,76 @@ header.barre .compte { display: flex; gap: 10px; align-items: center; text-trans
   header.barre nav { gap: 10px; font-size: 13px; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   header.barre nav::-webkit-scrollbar { display: none; }
 }
+
+/* =====================================================================
+   Finitions premium : liseré chrome sur tout ce qui se clique, surlignages épurés.
+   (dernière couche : elle prime sur les règles plus haut, dans les deux thèmes)
+   ===================================================================== */
+.carte { box-shadow: var(--ombre); }
+details.bloc, details.demarche { box-shadow: var(--ombre); }
+
+/* Champs : contour argent, halo chrome au focus */
+input, select, textarea { border: 1px solid var(--argent); background: var(--champ); border-radius: 8px; transition: box-shadow .15s, border-color .15s; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--argent) 45%, transparent); }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--argent); box-shadow: none; }
+
+/* Boutons : liseré chrome dégradé (coins arrondis conservés grâce au double fond) */
+button.btn, a.btn {
+  border: 1px solid transparent; border-radius: 8px;
+  background: linear-gradient(var(--carte), var(--carte)) padding-box, var(--chrome-bord) border-box;
+  color: var(--texte); transition: filter .15s, box-shadow .15s;
+}
+button.btn:hover:not(:disabled), a.btn:hover { border-color: transparent; box-shadow: 0 0 0 3px color-mix(in srgb, var(--argent) 30%, transparent); }
+button.btn.principal, a.btn.principal {
+  background: var(--chrome) padding-box, var(--chrome-bord) border-box;
+  color: var(--sur-chrome); border-color: transparent; text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
+}
+button.btn.principal:hover:not(:disabled), a.btn.principal:hover { filter: brightness(1.04); }
+
+/* Onglets d'analyse, segments, forfaits : contour argent, sélection en chrome */
+.barre-onglets button { border-color: var(--trait); }
+@media (min-width: 1200px) {
+  /* Menu des étapes à gauche : sans cadre, sauf au survol et pour l'étape ouverte */
+  .barre-onglets button { border-color: transparent; }
+  .barre-onglets button:hover:not([aria-selected="true"]) { border-color: var(--trait); background: var(--carte); }
+}
+.barre-onglets button[aria-selected="true"], .barre-onglets button[aria-selected="true"]:hover,
+.segments button.actif {
+  background: var(--chrome) padding-box, var(--chrome-bord) border-box; color: var(--sur-chrome);
+  border: 1px solid transparent;
+}
+.segments button { border-color: var(--argent); color: var(--texte); }
+.segments button:hover:not(.actif) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--argent) 30%, transparent); }
+button.forfait { border-color: var(--argent); background: var(--champ); }
+button.forfait.actif { border-color: transparent; background: linear-gradient(var(--champ), var(--champ)) padding-box, var(--chrome-bord) border-box; box-shadow: 0 0 0 1px var(--argent); }
+.suggestions { border-color: var(--argent); }
+.depot-fichier { border-color: var(--argent); }
+
+/* Épuration : plus de pastilles pleines. Un point de couleur et le chiffre suffisent. */
+.puce { background: transparent; border: 1px solid var(--trait-fort); color: var(--texte); font-weight: 600; }
+.puce.bon, .puce.moyen, .puce.mauvais { background: transparent; border-color: transparent; padding-left: 2px; }
+.puce.bon { color: var(--bon); } .puce.moyen { color: var(--moyen); } .puce.mauvais { color: var(--mauvais); }
+.puce.bon::before, .puce.moyen::before, .puce.mauvais::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor;
+}
+td.bon, td.moyen, td.mauvais { background: transparent; font-weight: 600; }
+.verdict, .verdict.bon, .verdict.moyen, .verdict.mauvais { background: var(--carte); border: 1px solid var(--trait); border-left: 3px solid var(--argent); box-shadow: var(--ombre); }
+.verdict.bon { border-left-color: var(--bon); } .verdict.moyen { border-left-color: var(--moyen); } .verdict.mauvais { border-left-color: var(--mauvais); }
+.alerte { background: transparent; border-left: 3px solid var(--moyen); border-radius: 0 6px 6px 0; padding: 6px 12px; }
+.erreur { background: transparent; border-left: 3px solid var(--mauvais); border-radius: 0 6px 6px 0; padding: 6px 12px; }
+.ok { color: var(--doux); font-size: 13px; } .ok::before { content: "✓ "; color: var(--bon); font-weight: 700; }
+.puce.enregistre { background: transparent; border-color: var(--mauvais); color: var(--mauvais); }
+
+/* Bandeau et graphiques : chrome discret */
+.bandeau { box-shadow: var(--ombre); }
+.barre { background: var(--chrome); }
+.jauge .rempli.atteint { background: var(--moyen); }
+
+/* Sélecteur de parcours (Marchand de biens / Résidence principale) */
+.parcours { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: linear-gradient(var(--carte), var(--carte)) padding-box, var(--chrome-bord) border-box; border: 1px solid transparent; }
+.parcours button { font: inherit; font-weight: 600; font-size: 13px; padding: 6px 14px; border-radius: 999px; border: 0; background: transparent; color: var(--doux); cursor: pointer; }
+.parcours button[aria-checked="true"] { background: var(--chrome); color: var(--sur-chrome); }
+
+/* Bouton de thème (soleil / lune) */
+button.theme { margin-left: 4px; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid transparent; background: linear-gradient(var(--carte), var(--carte)) padding-box, var(--chrome-bord) border-box; color: var(--texte); cursor: pointer; padding: 0; flex: none; }
+button.theme svg { width: 16px; height: 16px; }

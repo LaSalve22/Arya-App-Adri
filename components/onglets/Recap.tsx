@@ -103,7 +103,7 @@ export default function Recap(props: PropsOnglet) {
       <div className="carte pile">
         <div className="entete"><h2>Synthèse</h2>
           <div className="ligne">
-            <label className="ligne petit"><input type="checkbox" checked={inclureRP} onChange={(e) => setInclureRP(e.target.checked)} /> Inclure le comparatif résidence principale</label>
+            <label className="ligne petit"><input type="checkbox" checked={inclureRP} onChange={(e) => setInclureRP(e.target.checked)} /> Ajouter le comparatif MDB / RP en annexe</label>
             <div className="segments" role="radiogroup" aria-label="Format du PDF">
               <button type="button" role="radio" aria-checked={format === "portrait"} className={format === "portrait" ? "actif" : ""} onClick={() => setFormat("portrait")}>Smartphone · portrait A4</button>
               <button type="button" role="radio" aria-checked={format === "paysage"} className={format === "paysage" ? "actif" : ""} onClick={() => setFormat("paysage")}>PC · paysage 16/9</button>

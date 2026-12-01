@@ -4,20 +4,21 @@ import type { Etude } from "@/lib/etude/construire";
 import { titrePerimetre } from "@/lib/etude/perimetre";
 import { LIBELLES_TYPES_ETUDE, NAF_ETUDE, TAILLES, TYPES_ETUDE, type NafEtude } from "@/lib/etude/libelles";
 import { blocsSynthese } from "@/components/etude/TexteSynthese";
+import { COULEURS_DPE, FOND_DOUX, couleurNiveau, couleurSigne } from "./niveaux";
 import { Entete, L, PageDeGarde, Pied, TAILLE_PAYSAGE, esp, eur, m2, pagePaysage, pct, s, type FormatPDF, type Signature } from "./RapportPDF";
 
 const nb = (v: number | null | undefined, d = 0) => (v == null ? "-" : esp(v.toLocaleString("fr-FR", { maximumFractionDigits: d })));
 const signe = (v: number | null | undefined) => (v == null ? "-" : `${v > 0 ? "+" : ""}${pct(v)}`);
 
 /** Barres horizontales simples (libellé, barre, valeur). */
-function Barres({ lignes, format }: { lignes: { l: string; v: number }[]; format: (v: number) => string }) {
+function Barres({ lignes, format }: { lignes: { l: string; v: number; c?: string }[]; format: (v: number) => string }) {
   const max = Math.max(...lignes.map((x) => x.v), 0) || 1;
   return (
     <View>
       {lignes.map((x) => (
         <View key={x.l} style={{ flexDirection: "row", alignItems: "center", marginBottom: 2.5 }}>
           <Text style={{ width: 70, fontSize: 8 }}>{x.l}</Text>
-          <Svg width={120} height={7}><Rect x={0} y={0} width={120} height={7} fill="#eeeeee" /><Rect x={0} y={0} width={(x.v / max) * 120} height={7} fill="#000000" /></Svg>
+          <Svg width={120} height={7}><Rect x={0} y={0} width={120} height={7} fill="#eeeeee" /><Rect x={0} y={0} width={(x.v / max) * 120} height={7} fill={x.c ?? "#8f9297"} /></Svg>
           <Text style={{ marginLeft: 6, fontSize: 8 }}>{format(x.v)}</Text>
         </View>
       ))}
@@ -58,20 +59,22 @@ export default function EtudePDF({ etude, synthese, notes, format = "portrait", 
       <Page size={taille} style={stylePage}>
         <Entete titre={entete} />
         <Text style={s.h1}>Synthèse du secteur</Text>
-        <View style={[s.verdict, { backgroundColor: "#f2f2f2", borderLeftWidth: 3, borderLeftColor: "#000000" }]}>
-          <Text style={{ fontFamily: "InterGras" }}>Secteur {etude.synthese.note.toLowerCase()} pour un marchand de biens · score {etude.synthese.score}/100</Text>
+        <View style={[s.verdict, { backgroundColor: FOND_DOUX, borderLeftWidth: 3, borderLeftColor: couleurNiveau(etude.synthese.score, 70) }]}>
+          <Text style={{ fontFamily: "InterGras", color: couleurNiveau(etude.synthese.score, 70) }}>Secteur {etude.synthese.note.toLowerCase()} pour un marchand de biens · score {etude.synthese.score}/100</Text>
         </View>
         <View style={s.kpis}>
-          {[
-            ["Appartements", d.parType.Appartement ? m2(d.parType.Appartement.mediane) : "-", `${nb(d.parType.Appartement?.nb)} ventes`],
-            ["Maisons", d.parType.Maison ? m2(d.parType.Maison.mediane) : "-", `${nb(d.parType.Maison?.nb)} ventes`],
-            ["Évolution des prix", signe(evo?.depuis_debut), evo ? `${evo.anneeDebut} à ${evo.anneeFin}` : ""],
-            ["Ventes par an", nb(ventesAn), "tous types"],
-            ["Habitants", nb(etude.totaux.population), etude.communes.length > 1 ? `${etude.communes.length} communes` : ""],
-            ["Rendement brut", etude.rendements.length ? etude.rendements.map((r) => pct(r.brut)).join(" / ") : "-", etude.rendements.map((r) => r.type.toLowerCase() + "s").join(" / ")],
-          ].map(([l, v, x]) => (
+          {([
+            ["Appartements", d.parType.Appartement ? m2(d.parType.Appartement.mediane) : "-", `${nb(d.parType.Appartement?.nb)} ventes`, undefined],
+            ["Maisons", d.parType.Maison ? m2(d.parType.Maison.mediane) : "-", `${nb(d.parType.Maison?.nb)} ventes`, undefined],
+            ["Évolution des prix", signe(evo?.depuis_debut), evo ? `${evo.anneeDebut} à ${evo.anneeFin}` : "", couleurSigne(evo?.depuis_debut)],
+            ["Ventes par an", nb(ventesAn), "tous types", undefined],
+            ["Habitants", nb(etude.totaux.population), etude.communes.length > 1 ? `${etude.communes.length} communes` : "", undefined],
+            // Rendement brut : repère de 6 % pour une revente à des investisseurs
+            ["Rendement brut", etude.rendements.length ? etude.rendements.map((r) => pct(r.brut)).join(" / ") : "-", etude.rendements.map((r) => r.type.toLowerCase() + "s").join(" / "),
+              etude.rendements.length ? couleurNiveau(Math.max(...etude.rendements.map((r) => r.brut)), 0.06) : undefined],
+          ] as [string, string, string, string | undefined][]).map(([l, v, x, c]) => (
             <View key={l} style={[s.kpi, paysage ? { width: "16.66%" } : {}]}>
-              <View style={s.kpiBox}><Text style={s.petit}>{l}</Text><Text style={s.kpiV}>{v}</Text><Text style={s.petit}>{x}</Text></View>
+              <View style={[s.kpiBox, c ? { borderLeftWidth: 2.5, borderLeftColor: c } : {}]}><Text style={s.petit}>{l}</Text><Text style={[s.kpiV, c ? { color: c } : {}]}>{v}</Text><Text style={s.petit}>{x}</Text></View>
             </View>
           ))}
         </View>
@@ -155,7 +158,7 @@ export default function EtudePDF({ etude, synthese, notes, format = "portrait", 
               const t = Object.values(e).reduce((a, n) => a + n, 0) || 1;
               return (
                 <>
-                  <Barres lignes={["A", "B", "C", "D", "E", "F", "G"].map((k) => ({ l: k, v: (e[k] ?? 0) / t }))} format={(v) => pct(v, 1)} />
+                  <Barres lignes={["A", "B", "C", "D", "E", "F", "G"].map((k) => ({ l: k, v: (e[k] ?? 0) / t, c: COULEURS_DPE[k] }))} format={(v) => pct(v, 1)} />
                   <Text style={s.petit}>Passoires F et G : {pct(((e.F ?? 0) + (e.G ?? 0)) / t)} des DPE réalisés depuis 2021.</Text>
                 </>
               );

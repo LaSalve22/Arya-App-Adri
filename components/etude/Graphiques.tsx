@@ -37,7 +37,7 @@ export function Courbe({ series, format, hauteur = 160 }: {
 }
 
 /** Barres horizontales étiquetées (répartitions, comparaisons). */
-export function Barres({ lignes, format }: { lignes: { libelle: string; valeur: number; note?: string }[]; format: (v: number) => string }) {
+export function Barres({ lignes, format }: { lignes: { libelle: string; valeur: number; note?: string; couleur?: string }[]; format: (v: number) => string }) {
   const max = Math.max(...lignes.map((l) => l.valeur), 0);
   if (!max) return <p className="doux petit">Aucune donnée.</p>;
   return (
@@ -45,7 +45,7 @@ export function Barres({ lignes, format }: { lignes: { libelle: string; valeur: 
       {lignes.map((l) => (
         <div key={l.libelle} className="barre-ligne">
           <span className="barre-libelle">{l.libelle}</span>
-          <span className="barre-piste"><span className="barre" style={{ width: `${(l.valeur / max) * 100}%` }} /></span>
+          <span className="barre-piste"><span className="barre" style={{ width: `${(l.valeur / max) * 100}%`, ...(l.couleur ? { background: l.couleur } : {}) }} /></span>
           <span className="barre-valeur">{format(l.valeur)}{l.note ? <span className="doux"> {l.note}</span> : null}</span>
         </div>
       ))}
