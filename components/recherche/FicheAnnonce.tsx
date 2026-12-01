@@ -7,6 +7,8 @@ import type { AnnonceImportee, TypeAnnonce } from "@/lib/annonce/extracteur";
 import { analyserDescription } from "@/lib/travaux/dictee";
 import { encoderPlan } from "@/lib/travaux/lien";
 import { generalParDefaut, projetParDefaut } from "@/lib/travaux/plan";
+import { positionAnalyse } from "@/lib/annonce/position";
+import ChampAdresse from "./ChampAdresse";
 
 const NOMS_SITES: Record<AnnonceImportee["site"], string> = {
   leboncoin: "Leboncoin", seloger: "SeLoger", "logic-immo": "Logic-Immo", bienici: "Bien'ici", pap: "PAP", autre: "Annonce",
@@ -30,13 +32,16 @@ export default function FicheAnnonce({ initiale }: { initiale: AnnonceImportee }
   const [err, setErr] = useState<string | null>(null);
   const [charge, setCharge] = useState(false);
   const [copie, setCopie] = useState(false);
+  const [choisie, setChoisie] = useState<Adresse | null>(null);
   const maj = (p: Partial<AnnonceImportee>) => setA({ ...a, ...p });
 
-  async function geocoder(q: string): Promise<Adresse | null> {
-    if (q.trim().length < 3) return null;
+  /** Géocodage : liste des résultats, ou erreur explicite si le service ne répond pas. */
+  async function geocoder(q: string): Promise<Adresse[]> {
+    if (q.trim().length < 3) return [];
     const r = await fetch(`/api/adresse?q=${encodeURIComponent(q)}`);
-    const d = (await r.json()) as Adresse[];
-    return r.ok && d[0] ? d[0] : null;
+    const d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(d?.erreur ?? "Recherche d'adresse indisponible, réessaie dans un instant.");
+    return (d ?? []) as Adresse[];
   }
 
   async function analyser() {
@@ -44,15 +49,11 @@ export default function FicheAnnonce({ initiale }: { initiale: AnnonceImportee }
     setCharge(true);
     try {
       const commune = [a.codePostal, a.ville].filter(Boolean).join(" ");
-      const precise = a.adresse ? await geocoder(`${a.adresse} ${commune}`) : null;
-      const lieu = precise ?? (await geocoder(commune));
-      if (!lieu) {
-        setErr("Commune introuvable en Occitanie : précise la ville, le code postal ou l'adresse.");
-        return;
-      }
-      // Point : adresse précise, sinon position donnée par l'annonce (approchée), sinon centre de la commune.
-      const exacte = precise && precise.type === "housenumber";
-      const point = exacte ? precise : a.lat != null && a.lon != null ? { lon: a.lon, lat: a.lat } : lieu;
+      const texte = choisie ? "" : (a.adresse ?? "").trim();
+      const trouvees = texte ? await geocoder(`${texte} ${commune}`) : [];
+      const lieu = choisie || texte ? null : (await geocoder(commune))[0] ?? null;
+      const pos = positionAnalyse({ choisie, texte, trouvees, annonce: a.lat != null && a.lon != null ? { lon: a.lon, lat: a.lat } : null, commune: lieu });
+      if (!pos.ok) { setErr(pos.erreur); return; }
       const desc = [a.titre, a.description].filter(Boolean).join("\n");
       const c = desc ? analyserDescription(desc) : null;
       const indices = c && (c.forfait || c.pieces.length || Object.keys(c.general).length || Object.keys(c.projet).length);
@@ -62,13 +63,15 @@ export default function FicheAnnonce({ initiale }: { initiale: AnnonceImportee }
         : undefined;
       const q = new URLSearchParams();
       const p: Record<string, string | number | null | undefined> = {
-        lon: point.lon, lat: point.lat, insee: lieu.codeInsee,
-        label: exacte ? precise!.label : `${a.titre ? `${a.titre.slice(0, 60)} · ` : ""}${lieu.commune}`,
+        lon: pos.lon, lat: pos.lat, insee: pos.insee,
+        label: pos.label ?? `${a.titre ? `${a.titre.slice(0, 60)} · ` : ""}${lieu?.commune ?? a.ville ?? ""}`,
         type: a.type ?? "Maison", surface: a.surface, prix: a.prix, terrain: a.terrain, dpe: a.dpe, pieces: a.pieces,
-        approx: exacte ? undefined : 1, travaux,
+        approx: pos.approx ? 1 : undefined, travaux,
       };
       for (const [k, v] of Object.entries(p)) if (v != null && v !== "") q.set(k, String(v));
       router.push(`/bien?${q}`);
+    } catch (e) {
+      setErr((e as Error).message);
     } finally {
       setCharge(false);
     }
@@ -110,12 +113,21 @@ export default function FicheAnnonce({ initiale }: { initiale: AnnonceImportee }
         </label>
         <label className="champ">Ville{!a.ville && <span className="mauvais"> · manquante</span>}<input value={a.ville ?? ""} onChange={(e) => maj({ ville: e.target.value || null })} placeholder="ex. Narbonne" /></label>
         <label className="champ">Code postal<input value={a.codePostal ?? ""} onChange={(e) => maj({ codePostal: e.target.value || null })} placeholder="ex. 11100" inputMode="numeric" /></label>
-        <label className="champ">Adresse précise (si connue)<input value={a.adresse ?? ""} onChange={(e) => maj({ adresse: e.target.value || null })} placeholder="ex. 50 rue de l'Ancien Courrier" /></label>
+        <ChampAdresse
+          libelle="Adresse précise (si connue)" valeur={a.adresse ?? ""} choisie={choisie} contexte={[a.codePostal, a.ville].filter(Boolean).join(" ")}
+          placeholder="ex. 50 rue de l'Ancien Courrier"
+          onTexte={(t) => { setChoisie(null); maj({ adresse: t || null }); }}
+          onChoix={(x) => { setChoisie(x); setErr(null); maj({ adresse: x.label, ville: x.commune, codePostal: x.codePostal }); }}
+        />
       </div>
       <p className="doux petit">
-        {a.lat != null
-          ? `Position donnée par l'annonce${a.positionApprochee ? " (approchée : le site floute l'emplacement exact)" : ""}. Une adresse précise la remplace.`
-          : "Pas de position dans l'annonce : l'analyse se fait à l'adresse saisie, sinon au centre de la commune."}
+        {choisie
+          ? `Analyse au ${choisie.label}${choisie.type === "housenumber" ? "" : " (rue : position approchée)"}.`
+          : a.adresse?.trim()
+            ? "Choisis l'adresse dans la liste pour la confirmer ; sinon la rue la plus proche du texte sera utilisée."
+            : a.lat != null
+              ? `Analyse à la position donnée par l'annonce${a.positionApprochee ? " (approchée : le site floute l'emplacement exact)" : ""}. Une adresse précise la remplace.`
+              : "Pas de position dans l'annonce : l'analyse se fait au centre de la commune, sauf si tu saisis une adresse."}
       </p>
       {a.photos.length > 0 && (
         <div className="ligne" style={{ gap: 6, overflowX: "auto", flexWrap: "nowrap" }}>

@@ -76,6 +76,14 @@ function typeDepuis(s: string | null | undefined): TypeAnnonce | null {
   return null;
 }
 
+/** Type annoncé dans le titre (« Achat Appartement … ») : le premier mot-clé du titre fait foi. */
+export function typeDuTitre(titre: string | null | undefined): TypeAnnonce | null {
+  const t = (titre ?? "").toLowerCase();
+  const motifs: [RegExp, TypeAnnonce][] = [[/\bappartement|\bstudio\b|\bduplex\b|\bloft\b/, "Appartement"], [/\bmaison\b|\bvilla\b|\bpavillon\b/, "Maison"], [/\bimmeuble\b/, "Immeuble"], [/\bterrain\b/, "Terrain"]];
+  const trouves = motifs.map(([re, type]) => ({ type, i: t.search(re) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i);
+  return trouves[0]?.type ?? null;
+}
+
 // ----- Leboncoin : objet « ad » de __NEXT_DATA__
 const TYPES_LBC: Record<string, TypeAnnonce> = { "1": "Maison", "2": "Appartement", "3": "Terrain", "4": "Local", "5": "Local" };
 
@@ -152,18 +160,20 @@ export function extraireAnnonce(b: BrutAnnonce): AnnonceImportee {
   const ld = b.jsonld?.length ? depuisJsonLd(b.jsonld) : {};
   const og = b.og ?? {};
   const s: AnnonceImportee["sources"] = {};
+  const dec = (v: string | null) => (v == null ? null : decoderEntites(v));
   const choisir = <K extends keyof AnnonceImportee>(k: K, ...vals: (AnnonceImportee[K] | null | undefined)[]) => vals.find((v) => v != null && v !== "") ?? null;
 
   const r: AnnonceImportee = {
     site,
     url: choisir("url", b.url, lbc.url) as string | null,
-    titre: choisir("titre", lbc.titre, ld.titre, og["og:title"], b.titre) as string | null,
-    description: choisir("description", lbc.description, ld.description, og["og:description"]) as string | null,
+    titre: dec(choisir("titre", lbc.titre, ld.titre, og["og:title"], b.titre) as string | null),
+    description: dec(choisir("description", lbc.description, ld.description, og["og:description"]) as string | null),
     prix: choisir("prix", lbc.prix, ld.prix, num(og["product:price:amount"])) as number | null,
     surface: choisir("surface", lbc.surface, ld.surface) as number | null,
     terrain: choisir("terrain", lbc.terrain, ld.terrain) as number | null,
     pieces: choisir("pieces", lbc.pieces, ld.pieces) as number | null,
-    type: choisir("type", lbc.type, ld.type) as TypeAnnonce | null,
+    // Leboncoin donne un type fiable ; sinon le mot du titre passe avant le @type générique du JSON-LD.
+    type: choisir("type", lbc.type, typeDuTitre(dec(choisir("titre", lbc.titre, ld.titre, og["og:title"], b.titre) as string | null)), ld.type) as TypeAnnonce | null,
     dpe: choisir("dpe", lbc.dpe, ld.dpe) as string | null,
     ville: choisir("ville", lbc.ville, ld.ville) as string | null,
     codePostal: choisir("codePostal", lbc.codePostal, ld.codePostal) as string | null,
@@ -219,7 +229,20 @@ export function decoderBrut(s: string): BrutAnnonce | null {
 }
 
 // ----- Côté serveur : données brutes d'une page HTML (sites qui autorisent la lecture)
-const decoderEntites = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ");
+const ENTITES: Record<string, string> = {
+  quot: '"', apos: "'", amp: "&", lt: "<", gt: ">", nbsp: " ", euro: "€", sup2: "²", deg: "°", laquo: "«", raquo: "»", hellip: "…", ndash: "–", mdash: "—",
+  rsquo: "’", lsquo: "‘", eacute: "é", egrave: "è", ecirc: "ê", euml: "ë", agrave: "à", acirc: "â", ccedil: "ç", icirc: "î", iuml: "ï", ocirc: "ô", ucirc: "û", ugrave: "ù",
+  Eacute: "É", Egrave: "È", Agrave: "À", Ccedil: "Ç",
+};
+/** Décode les entités HTML nommées et numériques (une seule passe). */
+export const decoderEntites = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (m, e: string) => {
+    if (e[0] === "#") {
+      const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    }
+    return ENTITES[e] ?? ENTITES[e.toLowerCase()] ?? m;
+  });
 
 export function brutDepuisHtml(html: string, url: string): BrutAnnonce {
   const jsonld: unknown[] = [];
