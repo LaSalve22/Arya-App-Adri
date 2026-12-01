@@ -21,3 +21,7 @@ export const TAILLES = ["T1-T2", "T3", "T4", "T5 et +"] as const;
 export type Taille = (typeof TAILLES)[number];
 export const taille = (pieces: number | null): Taille | null =>
   pieces == null || pieces <= 0 ? null : pieces <= 2 ? "T1-T2" : pieces === 3 ? "T3" : pieces === 4 ? "T4" : "T5 et +";
+
+/** Seuils de fiabilité : médiane d'une année, et évolution comparant deux périodes. */
+export const MIN_VENTES_ANNEE = 5;
+export const MIN_VENTES_EVOLUTION = 10;

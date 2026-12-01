@@ -46,10 +46,13 @@ describe("analyse DVF du secteur", () => {
     expect(a.typologies.reduce((s, t) => s + t.part, 0)).toBeCloseTo(1);
   });
   it("évolution : années assez fournies seulement", () => {
-    expect(a.evolution.Appartement!.anneeDebut).toBe("2021");
-    expect(a.evolution.Appartement!.depuis_debut).toBeCloseTo(0.1, 1);
-    expect(a.evolution.Maison).toBeNull(); // 5 ventes sur une seule année
-    expect(evolution([{ annee: "2023", nb: 20, mediane: 100 }, { annee: "2024", nb: 3, mediane: 200 }])).toBeNull();
+    expect(a.evolution.Appartement.anneeDebut).toBe("2021-22");
+    expect(a.evolution.Appartement.depuis_debut).toBeCloseTo(0.1, 1);
+    expect(a.evolution.Appartement.un_an).toBeCloseTo(0.033, 2);
+    expect(a.evolution.Maison.depuis_debut).toBeNull(); // 5 ventes sur une seule année
+    const e = evolution([...Array.from({ length: 20 }, () => vente({ date: "2023-05-01" })), ...Array.from({ length: 3 }, () => vente({ date: "2024-05-01", prixM2: 8000 }))], ["2023", "2024"]);
+    expect(e.un_an).toBeNull();
+    expect(e.raisonUnAn).toBe("échantillon insuffisant (n = 20 en 2023, 3 en 2024)");
   });
   it("tailles", () => {
     expect([taille(1), taille(2), taille(3), taille(4), taille(7), taille(null)]).toEqual(["T1-T2", "T1-T2", "T3", "T4", "T5 et +", null]);
@@ -60,7 +63,7 @@ describe("indicateurs et synthèse", () => {
   const dvf = analyserVentes(Array.from({ length: 30 }, (_, i) => vente({ date: `${2021 + (i % 4)}-05-01`, prixM2: 2400 + (i % 4) * 150 })));
   it("rendement brut = loyer × 12 / prix au m²", () => {
     const r = rendements({ dvf, loyers: { annee: 2025, parType: { appartement: { m2: 14, bas: null, haut: null, maille: "commune", annonces: 300 } } } });
-    expect(r[0].brut).toBeCloseTo((14 * 12) / dvf.parType.Appartement!.mediane);
+    expect(r[0].brutHabitable).toBeCloseTo((14 * 12) / dvf.parType.Appartement!.mediane);
   });
   it("croissance de la population", () => {
     const c = croissancePopulation([{ annee: 2011, population: 50000 }, { annee: 2016, population: 52000 }, { annee: 2022, population: 56000 }])!;
@@ -69,8 +72,9 @@ describe("indicateurs et synthèse", () => {
   });
   it("score : secteur dynamique favorable, secteur en déclin défavorable", () => {
     const base: DonneesSecteur = { dvf, population: 3000, historique: [], logements: null, revenus: null, dpe: null, loyers: null, marchands: null };
-    // 30 ventes en 4 ans pour 700 habitants : marché liquide
-    const bon = synthese({ ...base, population: 700, historique: [{ annee: 2015, population: 600 }, { annee: 2022, population: 700 }], marchands: 0,
+    // 160 ventes d'appartements en 4 ans : marché liquide
+    const liquide = analyserVentes(Array.from({ length: 160 }, (_, i) => vente({ date: `${2021 + (i % 4)}-${String((i % 12) + 1).padStart(2, "0")}-01`, prixM2: 2400 + (i % 4) * 150 })));
+    const bon = synthese({ ...base, dvf: liquide, population: 700, historique: [{ annee: 2015, population: 600 }, { annee: 2022, population: 700 }], marchands: 0,
       logements: { annee: 2022, total: 1000, principales: 900, secondaires: 50, vacants: 40, maisons: 500, appartements: 500, proprietaires: 500, locataires: 400, hlm: 50 } });
     expect(bon.note).toMatch(/favorable/i);
     expect(bon.signaux.every((s) => s.sens === "fort")).toBe(true);

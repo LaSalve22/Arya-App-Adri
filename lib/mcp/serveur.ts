@@ -527,7 +527,7 @@ export function creerServeur(origine: string): McpServer {
   s.registerTool(
     "etude_marche",
     {
-      description: "Étude de marché d'un secteur d'Occitanie (1 à 8 communes, ou un quartier dessiné) : prix DVF par type et par taille, évolution sur 5 ans, volumes, typologies vendues, population et revenus (INSEE), logements (vacance, résidences secondaires, propriétaires), loyers et rendement brut, DPE du parc, marchands de biens et agences présents, score et signaux automatiques.",
+      description: "Étude de marché d'un secteur d'Occitanie (1 à 8 communes, ou un quartier dessiné) : prix DVF par type et par taille, évolution sur 5 ans, volumes, typologies vendues, population et revenus (INSEE), logements (vacance, résidences secondaires, propriétaires), loyers et rendement réaliste (segment habitable, achat à rénover + travaux, brut et net), segments à rénover / habitable, liquidité (ventes de logements par an, rotation), bassin de vie (EPCI, pôle, âge, chômage), DPE et leur couverture, concurrence dans un rayon de 20 km, score avec indice de confiance et encadré de fiabilité. Respecter le libellé de liquidité fourni : sous 10 ventes de logements par an, écrire « marché étroit, délai de revente à anticiper », jamais « marché liquide » ; ne jamais commenter une évolution de prix marquée « échantillon insuffisant ».",
       inputSchema: { communes: z.array(z.string()).min(1).max(8).describe("Codes INSEE ou noms de communes"), polygone: polygoneSchema },
     },
     async ({ communes, polygone }) => {
@@ -544,17 +544,36 @@ export function creerServeur(origine: string): McpServer {
             par_type: Object.fromEntries(Object.entries(e.dvf.parType).map(([t, x]) => [t, { ventes: x!.nb, mediane_m2: r(x!.mediane), p25_m2: r(x!.p25), p75_m2: r(x!.p75), prix_median: r(x!.prixMedian), surface_mediane: r(x!.surfaceMediane) }])),
             par_taille: Object.fromEntries((["Appartement", "Maison"] as const).map((t) => [t, Object.fromEntries(Object.entries(e.dvf.parTaille[t]).map(([k, x]) => [k, { ventes: x!.nb, mediane_m2: r(x!.mediane), prix_median: r(x!.prixMedian) }]))])),
             evolution: e.dvf.evolution,
-            ventes_par_an: e.dvf.parAnnee.toutes,
+            ventes_par_an_tous_types: e.dvf.parAnnee.toutes,
+            prix_par_annee: Object.fromEntries((["Appartement", "Maison"] as const).map((t) => [t, e.dvf.parAnnee[t].map((a) => ({ annee: a.annee, ventes: a.nb, mediane_m2: a.nb >= 5 ? r(a.mediane) : null, mediane_glissante_3_ans: a.nb < 5 && a.nbGlissante >= 5 ? r(a.glissante) : null, note: a.nb >= 5 ? null : a.nbGlissante >= 5 ? "médiane glissante sur 3 ans" : "échantillon insuffisant" }))])),
+            segments: Object.fromEntries((["Maison", "Appartement"] as const).map((t) => {
+              const g = e.dvf.segments[t];
+              const seg = (x: typeof g.aRenover) => (x ? { ventes: x.nb, mediane_m2: r(x.mediane), p25_m2: r(x.p25), p75_m2: r(x.p75), prix_median: r(x.prixMedian), surface_mediane: r(x.surfaceMediane) } : null);
+              return [t, { forme: g.forme, seuils_m2: g.seuils, a_renover: seg(g.aRenover), a_rafraichir: seg(g.aRafraichir), habitable: seg(g.habitable), ecart_habitable_sur_a_renover: r(g.ecart, 2) }];
+            })),
             typologies_vendues: e.dvf.typologies.map((t) => ({ taille: t.taille, part: r(t.part, 3) })),
           },
           communes: e.communes.map((c) => ({
             commune: c.commune.nom, population: c.commune.population, croissance_annuelle: c.croissance ? r(c.croissance.annuelle, 4) : null,
-            revenus: ok(c.revenus), logements: ok(c.logements), loyers_m2: ok(c.loyers), rendements_bruts: c.rendements.map((x) => ({ type: x.type, brut: r(x.brut, 4) })),
+            revenus: ok(c.revenus), logements: ok(c.logements), loyers_m2: ok(c.loyers), rendements_bruts_habitable: c.rendements.map((x) => ({ type: x.type, brut: r(x.brutHabitable, 4) })),
             dpe: ok(c.dpe) ? { total: ok(c.dpe)!.total, etiquettes: ok(c.dpe)!.etiquettes, passoires: ok(c.dpe)!.passoires } : null,
             entreprises: ok(c.entreprises) ? Object.fromEntries(Object.entries(ok(c.entreprises)!).map(([n, x]) => [n, x.total])) : null,
             marchands_de_biens: ok(c.entreprises)?.["68.10Z"].liste.slice(0, 15).map((x) => ({ nom: x.nom, siren: x.siren, creation: x.creation })) ?? [],
           })),
-          rendements_secteur: e.rendements.map((x) => ({ type: x.type, loyer_m2: r(x.loyerM2, 1), prix_m2: r(x.prixM2), brut: r(x.brut, 4) })),
+          liquidite: e.liquidite ? { ...e.liquidite, logementsAn: r(e.liquidite.logementsAn, 1), maisonsAn: r(e.liquidite.maisonsAn, 1), appartementsAn: r(e.liquidite.appartementsAn, 1), autresAn: r(e.liquidite.autresAn, 1), rotation: r(e.liquidite.rotation, 4) } : null,
+          rendements_secteur: e.rendements.map((x) => ({
+            type: x.type, loyer_m2: r(x.loyerM2, 1), loyer_bas: r(x.loyerBas, 1), loyer_haut: r(x.loyerHaut, 1), maille_fragile: x.mailleFragile,
+            prix_habitable_m2: r(x.prixHabitable), brut_habitable: r(x.brutHabitable, 4), net_habitable: r(x.netHabitable, 4),
+            prix_a_renover_plus_travaux_m2: r(x.prixRenove), travaux_m2: x.travauxM2, brut_renove: r(x.brutRenove, 4), net_renove: r(x.netRenove, 4),
+          })),
+          bassin: e.bassin?.ok ? e.bassin.data : null,
+          concurrence_bassin: e.concurrence?.ok ? {
+            portee: e.concurrence.data.portee, rayon_km: e.concurrence.data.rayon,
+            totaux: Object.fromEntries(Object.entries(e.concurrence.data.parNaf).map(([n, x]) => [n, x.total])),
+            marchands_les_plus_proches: e.concurrence.data.parNaf["68.10Z"].liste.slice(0, 10).map((x) => ({ nom: x.nom, commune: x.commune, distance_km: r(x.distance, 1) })),
+          } : null,
+          couverture_dpe: e.couvertureDPE ?? null,
+          fiabilite_des_donnees: e.fiabilite ?? [],
           lien_sans_synthese: lienEtude(origine, e.perimetre.communes.map((c) => c.code), { polygone: polygone ?? undefined }),
         });
       } catch (x) { return erreur(x); }

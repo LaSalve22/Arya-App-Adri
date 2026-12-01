@@ -1,14 +1,17 @@
 // Construit une étude de marché (côté serveur) : collecte des sources par commune, filtre du quartier, agrégats.
 import { ventesCommune, type Vente } from "../sources/dvf";
-import { logements, populationHistorique, revenus, type Logements, type PopulationHistorique, type Revenus } from "../sources/insee";
+import { chomage, demographie, logements, populationHistorique, revenus, type Chomage, type Demographie, type Logements, type PopulationHistorique, type Revenus } from "../sources/insee";
+import { communesEpci, infosCommune, poleDuBassin, type InfosCommune } from "../sources/geo";
 import { parcDPE, type ParcDPE } from "../sources/dpeCommune";
 import { loyersCommune, type LoyersCommune, type TypeLoyer } from "../sources/loyers";
-import { entreprisesCommune, NAF_ETUDE, type Entreprise, type NafEtude } from "../sources/entreprises";
+import { concurrenceBassin, entreprisesCommune, NAF_ETUDE, type ConcurrenceBassin, type Entreprise, type NafEtude } from "../sources/entreprises";
 import { risques, type Risques } from "../sources/risques";
 import { zonePLU, type InfosUrbanisme } from "../sources/urbanisme";
 import { estEnOccitanie } from "../sources/occitanie";
 import { analyserVentes, type AnalyseDVF } from "./dvf";
-import { croissancePopulation, rendements, synthese, type Rendement, type Synthese } from "./indicateurs";
+import { couvertureDPE, croissancePopulation, liquidite, rendements, synthese, type CouvertureDPE, type Liquidite, type Synthese } from "./indicateurs";
+import type { RendementSegment } from "./rendement";
+import { fiabilite, type Drapeau } from "./fiabilite";
 import { centre, dansPolygone, polygoneValide, type CommuneEtude, type Perimetre } from "./perimetre";
 
 export type Bloc<T> = { ok: true; data: T } | { ok: false; erreur: string };
@@ -26,9 +29,21 @@ export interface EtudeCommune {
   dpe: Bloc<ParcDPE>;
   loyers: Bloc<LoyersCommune | null>;
   entreprises: Bloc<Record<NafEtude, { total: number; liste: Entreprise[] }>>;
-  rendements: Rendement[];
+  rendements: RendementSegment[];
   croissance: ReturnType<typeof croissancePopulation>;
 }
+
+/** Profil d'un territoire du bassin de vie (commune étudiée, pôle, intercommunalité). */
+export interface ProfilTerritoire {
+  code: string;
+  nom: string;
+  niveau: "commune" | "pole" | "epci";
+  demographie: Demographie | null;
+  chomage: Chomage | null;
+  partLocataires: number | null;
+}
+
+export interface Bassin { epci: { code: string; nom: string } | null; territoires: ProfilTerritoire[] }
 
 export interface Etude {
   perimetre: Perimetre;
@@ -41,7 +56,15 @@ export interface Etude {
   /** Totaux du secteur (somme des communes couvertes). */
   totaux: { population: number; logements: number | null; vacants: number | null; secondaires: number | null; marchands: number | null };
   loyersMoyens: Partial<Record<TypeLoyer, number>>;
-  rendements: Rendement[];
+  /** Loyers du secteur (ceux de la commune si une seule, sinon moyenne pondérée), pour recalculer le rendement. */
+  loyersSecteur?: LoyersCommune;
+  rendements: RendementSegment[];
+  liquidite?: Liquidite;
+  couvertureDPE?: CouvertureDPE | null;
+  bassin?: Bloc<Bassin> | null;
+  /** Concurrence dans un rayon de 20 km (ou l'EPCI) autour de la première commune. */
+  concurrence?: Bloc<ConcurrenceBassin> | null;
+  fiabilite?: Drapeau[];
   risques: Bloc<Risques> | null;
   urbanisme: Bloc<InfosUrbanisme> | null;
   synthese: Synthese;
@@ -92,15 +115,29 @@ export async function construireEtude(p: Perimetre): Promise<Etude> {
   };
   const population = etudes.reduce((a, e) => a + (e.commune.population ?? 0), 0);
 
+  // Bassin de vie et concurrence élargie, autour de la première commune (la plus peuplée si plusieurs)
+  const principale = [...etudes].sort((a, b) => (b.commune.population ?? 0) - (a.commune.population ?? 0))[0].commune;
+  const infos = await bloc(() => infosCommune(principale.code));
+  const inf = donnee(infos);
+  // Centre de repli si geo.api ne répond pas : point médian des ventes géolocalisées de la commune principale
+  const pts = (parCommune.find((x) => x.e.commune.code === principale.code)?.ventes ?? []).filter((v) => v.lon != null && v.lat != null);
+  const med = (l: number[]) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
+  const centreCommune = inf?.centre ?? (pts.length ? { lon: med(pts.map((v) => v.lon!)), lat: med(pts.map((v) => v.lat!)) } : null);
+  const codes = etudes.map((e) => e.commune.code);
+  const [bassin, concurrence] = await Promise.all([
+    bloc(() => construireBassin(etudes.map((e) => ({ code: e.commune.code, nom: e.commune.nom, logements: donnee(e.logements) })), inf, codes)),
+    bloc(() => concurrenceBassin(centreCommune, inf?.epci?.code ?? null)),
+  ]);
+
   // Loyer moyen du secteur : moyenne des communes pondérée par la population
   const loyersMoyens: Etude["loyersMoyens"] = {};
   for (const t of ["appartement", "maison", "appartementT1T2", "appartementT3"] as TypeLoyer[]) {
     const l = etudes.map((e) => ({ m2: donnee(e.loyers)?.parType[t]?.m2, pop: e.commune.population ?? 1 })).filter((x) => x.m2 != null);
     if (l.length) loyersMoyens[t] = l.reduce((a, x) => a + x.m2! * x.pop, 0) / l.reduce((a, x) => a + x.pop, 0);
   }
-  const loyersSecteur = {
+  const loyersSecteur = etudes.length === 1 && donnee(etudes[0].loyers) ? donnee(etudes[0].loyers)! : {
     annee: 0,
-    parType: Object.fromEntries(Object.entries(loyersMoyens).map(([k, m2]) => [k, { m2, bas: null, haut: null, maille: null, annonces: null }])),
+    parType: Object.fromEntries(Object.entries(loyersMoyens).map(([k, m2]) => [k, { m2, bas: null, haut: null, maille: "moyenne des communes", annonces: null }])),
   } as LoyersCommune;
 
   // Risques et PLU : au centre du quartier dessiné, sinon pas d'avis global (ils dépendent de l'adresse)
@@ -114,6 +151,20 @@ export async function construireEtude(p: Perimetre): Promise<Etude> {
   const revs = etudes.map((e) => donnee(e.revenus)).filter(Boolean) as Revenus[];
   const dpes = etudes.map((e) => donnee(e.dpe)).filter(Boolean) as ParcDPE[];
 
+  const liq = liquidite(dvf, logts?.total ?? null);
+  const dpeSecteur = dpes.length === etudes.length && dpes.length ? fusionDPE(dpes) : null;
+  const cdpe = couvertureDPE(dpeSecteur, logts?.total ?? null);
+  const rend = rendements({ dvf, loyers: loyersSecteur });
+  const conc = donnee(concurrence);
+  const bas = donnee(bassin);
+  const erreurs = [
+    ...erreursDVF,
+    ...etudes.flatMap((e) => ([["Population", e.historique], ["Logements", e.logements], ["Revenus", e.revenus], ["DPE", e.dpe], ["Carte des loyers", e.loyers], ["Entreprises", e.entreprises]] as const)
+      .filter(([, b]) => !b.ok).map(([n, b]) => `${n} (${e.commune.nom}) : ${(b as { erreur: string }).erreur}`)),
+    ...(!bassin.ok ? [`Bassin de vie : ${bassin.erreur}`] : []),
+    ...(!infos.ok ? [`Intercommunalité et pôle (geo.api) : ${infos.erreur}`] : []),
+  ];
+
   return {
     perimetre: { ...p, communes: etudes.map((e) => e.commune) },
     date: new Date().toISOString(),
@@ -122,18 +173,48 @@ export async function construireEtude(p: Perimetre): Promise<Etude> {
     communes: etudes,
     totaux: { population, logements: logts?.total ?? null, vacants: logts?.vacants ?? null, secondaires: logts?.secondaires ?? null, marchands },
     loyersMoyens,
-    rendements: rendements({ dvf, loyers: loyersSecteur }),
+    loyersSecteur,
+    rendements: rend,
+    liquidite: liq,
+    couvertureDPE: cdpe,
+    bassin,
+    concurrence,
+    fiabilite: fiabilite({ dvf, liquidite: liq, rendements: rend, dpe: cdpe, concurrence: conc ? { portee: conc.portee, rayon: conc.rayon } : null, erreurs }),
     risques: ris,
     urbanisme: urb,
     synthese: synthese({
       dvf, population, historique, logements: logts,
       revenus: revs.length === 1 ? revs[0] : revs.length ? { annee: revs[0].annee, niveauVieMedian: null, tauxPauvrete: moyenne(revs.map((r) => r.tauxPauvrete)) } : null,
-      dpe: dpes.length ? fusionDPE(dpes) : null,
+      dpe: dpeSecteur,
       loyers: loyersSecteur,
       marchands,
+      marchandsBassin: conc ? { total: conc.parNaf["68.10Z"].total, portee: conc.portee, rayon: conc.rayon } : null,
+      croissanceBassin: bas?.territoires.find((t) => t.niveau === "epci")?.demographie?.croissance ?? null,
     }),
     erreursDVF,
   };
+}
+
+async function profil(code: string, nom: string, niveau: ProfilTerritoire["niveau"], logts?: Logements | null): Promise<ProfilTerritoire> {
+  const [demo, ch, lg] = await Promise.all([
+    demographie(code).catch(() => null),
+    chomage(code).catch(() => null),
+    logts !== undefined ? Promise.resolve(logts) : logements(code).catch(() => null),
+  ]);
+  return { code, nom, niveau, demographie: demo, chomage: ch, partLocataires: lg && lg.principales ? lg.locataires / lg.principales : null };
+}
+
+/** Communes étudiées, pôle principal de l'intercommunalité (commune la plus peuplée hors étude) et intercommunalité. */
+async function construireBassin(communes: { code: string; nom: string; logements: Logements | null }[], inf: InfosCommune | null, codes: string[]): Promise<Bassin> {
+  const epci = inf?.epci ?? null;
+  const membres = epci ? await communesEpci(epci.code).catch(() => []) : [];
+  const pole = poleDuBassin(membres, codes);
+  const territoires = await Promise.all([
+    ...communes.slice(0, 4).map((c) => profil(c.code, c.nom, "commune", c.logements)),
+    ...(pole ? [profil(pole.code, pole.nom, "pole")] : []),
+    ...(epci ? [profil(epci.code, epci.nom, "epci")] : []),
+  ]);
+  return { epci, territoires };
 }
 
 const moyenne = (v: (number | null)[]) => {
