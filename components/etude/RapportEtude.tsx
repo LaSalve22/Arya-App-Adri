@@ -6,6 +6,9 @@ import { LIBELLES_LOYER, LIBELLES_TYPES_ETUDE, NAF_ETUDE, TAILLES, TYPES_ETUDE, 
 import { dateFr, eur, m2, pct } from "@/lib/format";
 import { Barres, Courbe } from "./Graphiques";
 
+/** Couleurs officielles des étiquettes DPE. */
+const COULEURS_DPE: Record<string, string> = { A: "#009c6d", B: "#52b153", C: "#78bd76", D: "#e0d30f", E: "#f0b40f", F: "#eb8235", G: "#d7221f" };
+
 const CarteSecteur = dynamic(() => import("./CarteSecteur"), { ssr: false, loading: () => <div className="carte-map chargement">Chargement de la carte…</div> });
 
 const nb = (v: number | null | undefined, d = 0) => (v == null ? "—" : v.toLocaleString("fr-FR", { maximumFractionDigits: d }));
@@ -263,7 +266,7 @@ function Parc({ etude }: { etude: Etude }) {
       <div className="grille2">
         <div>
           <h3>Étiquettes DPE ({nb(total)} diagnostics)</h3>
-          <Barres lignes={["A", "B", "C", "D", "E", "F", "G"].map((e) => ({ libelle: e, valeur: (etiq[e] ?? 0) / (total || 1), note: `(${nb(etiq[e] ?? 0)})` }))} format={(v) => pct(v, 1)} />
+          <Barres lignes={["A", "B", "C", "D", "E", "F", "G"].map((e) => ({ libelle: e, valeur: (etiq[e] ?? 0) / (total || 1), note: `(${nb(etiq[e] ?? 0)})`, couleur: COULEURS_DPE[e] }))} format={(v) => pct(v, 1)} />
           <p className="petit">Passoires F et G : <strong>{pct(((etiq.F ?? 0) + (etiq.G ?? 0)) / (total || 1))}</strong> des logements diagnostiqués.</p>
         </div>
         <div>

@@ -15,7 +15,10 @@ import { CoutsTechniquesOnglet, FraisVenteOnglet } from "@/components/onglets/Co
 import Recap from "@/components/onglets/Recap";
 import Travaux, { appliquerPlan } from "@/components/onglets/Travaux";
 import { completerPlan, decoderPlan } from "@/lib/travaux/lien";
-import { Bandeau } from "@/components/onglets/ui";
+import { Bandeau, BandeauRP } from "@/components/onglets/ui";
+import AchatRP from "@/components/onglets/AchatRP";
+import RecapRP from "@/components/onglets/RecapRP";
+import { LIBELLES_ONGLETS, LIBELLES_PARCOURS, avecBandeau, ongletValide, ongletsDuParcours, type Onglet } from "@/lib/parcours";
 import type { Comps, Fiche, PropsOnglet } from "@/components/onglets/types";
 import { etatParDefaut, synchroniserPourcentages, type EtatAnalyse } from "@/lib/etat";
 import { analyser } from "@/lib/analyse";
@@ -30,25 +33,6 @@ import { libelleEtape, type TypeProjet } from "@/lib/pipeline";
 import { dateFr } from "@/lib/format";
 import { preferencesCourantes } from "@/lib/depot/profil";
 
-const ONGLETS = [
-  ["recherche", "Recherche"],
-  ["bien", "Nature du bien"],
-  ["marche", "Ventes DVF et DPE"],
-  ["similaires", "Biens similaires vendus"],
-  ["profil", "Profil MdB"],
-  ["rp", "Résidence principale"],
-  ["comparatif", "Comparatif"],
-  ["bp", "BP avec travaux"],
-  ["travaux", "Travaux"],
-  ["frais-financiers", "Frais financiers"],
-  ["financement", "Mode de financement"],
-  ["couts", "Coûts techniques"],
-  ["vente", "Frais de vente"],
-  ["recap", "Récapitulatif"],
-  ["dossier", "Dossier"],
-] as const;
-type Onglet = (typeof ONGLETS)[number][0];
-const AVEC_BANDEAU: Onglet[] = ["bien", "marche", "similaires", "travaux", "profil", "rp", "comparatif", "frais-financiers", "financement", "couts", "vente"];
 
 export default function Page() {
   return (
@@ -65,7 +49,8 @@ function Analyse() {
   const projetId = sp.get("projet");
   const [onglet, setOnglet] = useState<Onglet>("bien");
   const [projet, setProjet] = useState<ProjetSuivi | null>(null);
-  const [typeNouveau, setTypeNouveau] = useState<TypeProjet>("MDB");
+  // Parcours : celui du projet enregistré, sinon celui choisi en haut de l'analyse (?parcours=RP pour l'ouvrir directement)
+  const [typeNouveau, setTypeNouveau] = useState<TypeProjet>(sp.get("parcours") === "RP" ? "RP" : "MDB");
   const [priveNouveau, setPriveNouveau] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [fiche, setFiche] = useState<Fiche | null>(null);
@@ -81,7 +66,7 @@ function Analyse() {
   useEffect(() => {
     const lire = () => {
       const h = window.location.hash.slice(1) as Onglet;
-      if (ONGLETS.some(([k]) => k === h)) setOnglet(h);
+      if (h in LIBELLES_ONGLETS) setOnglet(h);
     };
     lire();
     window.addEventListener("hashchange", lire);
@@ -257,6 +242,12 @@ function Analyse() {
     } finally { setEnCours(false); }
   }
 
+  const parcours: TypeProjet = projet?.type ?? typeNouveau;
+  const onglets = ongletsDuParcours(parcours);
+  // Un onglet absent du parcours (lien direct, changement de parcours) ramène à « Nature du bien »
+  useEffect(() => { if (!onglets.includes(onglet)) setOnglet(ongletValide(parcours, onglet)); }, [parcours, onglet, onglets]);
+  const changerParcours = (p: TypeProjet) => { setTypeNouveau(p); setOnglet(ongletValide(p, onglet)); };
+
   const props: PropsOnglet | null = etat && a ? { etat, setEtat, a, fiche, comps, libelle } : null;
 
   return (
@@ -264,11 +255,22 @@ function Analyse() {
       <div className="entete">
         <div>
           <h1>{sansBien ? "Nouvelle analyse" : libelle}</h1>
+          <div className="ligne" style={{ marginTop: 8 }}>
+            {projet ? (
+              <span className="puce">{LIBELLES_PARCOURS[parcours]}</span>
+            ) : (
+              <div className="parcours" role="radiogroup" aria-label="Parcours d'analyse">
+                {(["MDB", "RP"] as TypeProjet[]).map((t) => (
+                  <button key={t} type="button" role="radio" aria-checked={parcours === t} onClick={() => changerParcours(t)}>{LIBELLES_PARCOURS[t]}</button>
+                ))}
+              </div>
+            )}
+          </div>
           {sp.get("approx") && <p className="alerte">Adresse exacte inconnue : l'analyse se fait au centre de la commune.</p>}
         </div>
         {!sansBien && (
           <div className="ligne">
-            {message && <span className="puce bon">{message}</span>}
+            {message && <span className="ok">{message}</span>}
             {projet && <span className="puce">{projet.type} · {projet.archive ? "Archivé" : libelleEtape(projet.type, projet.etape)}</span>}
             {projet?.prive && <span className="puce" title="Visible par toi seul. Pour le partager : Projets MDB ou RP → « Partager avec l'associé ».">🔒 Privé</span>}
             {!projet && depotPartage() && (
@@ -276,28 +278,23 @@ function Analyse() {
                 <input type="checkbox" checked={priveNouveau} onChange={(e) => setPriveNouveau(e.target.checked)} /> Privé
               </label>
             )}
-            {!projet && (
-              <div className="segments" role="radiogroup" aria-label="Type de projet">
-                {(["MDB", "RP"] as TypeProjet[]).map((t) => (
-                  <button key={t} type="button" role="radio" aria-checked={typeNouveau === t} className={typeNouveau === t ? "actif" : ""} onClick={() => setTypeNouveau(t)}>{t}</button>
-                ))}
-              </div>
-            )}
-            <button className="btn principal" onClick={() => sauvegarder()} disabled={!etat || !fiche || enCours}>{enCours ? "Enregistrement…" : projet ? "Mettre à jour le projet" : `Enregistrer en projet ${typeNouveau}`}</button>
+            <button className="btn principal" onClick={() => sauvegarder()} disabled={!etat || !fiche || enCours}>{enCours ? "Enregistrement…" : projet ? "Mettre à jour le projet" : `Enregistrer en projet ${parcours}`}</button>
           </div>
         )}
       </div>
 
       <div className="analyse">
         <nav className="barre-onglets" role="tablist" aria-label="Étapes de l'analyse">
-          {ONGLETS.map(([k, l], i) => (
-            <button key={k} role="tab" aria-selected={onglet === k} onClick={() => aller(k)}><span className="etape">{String(i + 1).padStart(2, "0")}</span>{l}</button>
+          {onglets.map((k, i) => (
+            <button key={k} role="tab" aria-selected={onglet === k} onClick={() => aller(k)}><span className="etape">{String(i + 1).padStart(2, "0")}</span>{LIBELLES_ONGLETS[k]}</button>
           ))}
         </nav>
 
         <div className="pile contenu">
           {err && <p className="erreur">{err}</p>}
-          {props && AVEC_BANDEAU.includes(onglet) && <Bandeau a={props.a} margeCible={props.etat.margeCible} etat={props.etat} setEtat={setEtat} />}
+          {props && avecBandeau(parcours, onglet) && (parcours === "RP"
+            ? <BandeauRP a={props.a} etat={props.etat} setEtat={setEtat} />
+            : <Bandeau a={props.a} margeCible={props.etat.margeCible} etat={props.etat} setEtat={setEtat} />)}
 
           {onglet === "recherche" && <div className="carte"><Recherche titre={false} /></div>}
           {sansBien && onglet !== "recherche" && <p className="alerte">Choisis d'abord un bien dans l'onglet « Recherche ».</p>}
@@ -307,9 +304,18 @@ function Analyse() {
               {onglet === "marche" && <Marche {...props} />}
               {onglet === "similaires" && <Similaires {...props} />}
               {onglet === "profil" && <Profil {...props} />}
-              {onglet === "rp" && <ComparatifRP h={props.etat.hypotheses} rp={props.etat.rp} setRp={(rp) => setEtat({ ...props.etat, rp })} mode="params" />}
+              {onglet === "rp" && <AchatRP {...props} />}
               {onglet === "comparatif" && (
-                <ComparatifRP h={props.etat.hypotheses} rp={props.etat.rp} setRp={(rp) => setEtat({ ...props.etat, rp })} mode="tableau" netAssocies={props.a.sortie.distribue ? props.a.sortie.netAssocies : null} />
+                <>
+                  <ComparatifRP h={props.etat.hypotheses} rp={props.etat.rp} setRp={(rp) => setEtat({ ...props.etat, rp })} mode="tableau" netAssocies={props.a.sortie.distribue ? props.a.sortie.netAssocies : null} />
+                  {!projet && (
+                    <p className="petit">
+                      <button type="button" className="lien" onClick={() => changerParcours(parcours === "MDB" ? "RP" : "MDB")}>
+                        Basculer sur le parcours {LIBELLES_PARCOURS[parcours === "MDB" ? "RP" : "MDB"].toLowerCase()}
+                      </button>
+                    </p>
+                  )}
+                </>
               )}
               {onglet === "bp" && <Bilan etat={props.etat} setEtat={setEtat} bien={bienDVF} />}
               {onglet === "travaux" && <Travaux {...props} />}
@@ -317,7 +323,7 @@ function Analyse() {
               {onglet === "financement" && <Financement {...props} />}
               {onglet === "couts" && <CoutsTechniquesOnglet {...props} />}
               {onglet === "vente" && <FraisVenteOnglet {...props} />}
-              {onglet === "recap" && <Recap {...props} />}
+              {onglet === "recap" && (parcours === "RP" ? <RecapRP {...props} /> : <Recap {...props} />)}
               {onglet === "dossier" && <Dossier projetId={projet?.id ?? null} />}
             </>
           )}

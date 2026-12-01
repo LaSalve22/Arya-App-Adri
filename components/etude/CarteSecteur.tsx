@@ -29,8 +29,8 @@ export default function CarteSecteur({ centre, polygone, dessin, ajouter, points
             </CircleMarker>
           ) : null,
         )}
-        {polygone.length >= 2 && <Polygon positions={polygone.map(([lon, lat]) => [lat, lon])} pathOptions={{ color: "#ffffff", weight: 2.5, fillColor: "#ffffff", fillOpacity: 0.1 }} />}
-        {polygone.map(([lon, lat], i) => <CircleMarker key={`s${i}`} center={[lat, lon]} radius={5} pathOptions={{ color: "#ffffff", fillColor: "#000000", weight: 2, fillOpacity: 1 }} />)}
+        {polygone.length >= 2 && <Polygon positions={polygone.map(([lon, lat]) => [lat, lon])} pathOptions={{ color: "#8f9297", weight: 2.5, fillColor: "#8f9297", fillOpacity: 0.15 }} />}
+        {polygone.map(([lon, lat], i) => <CircleMarker key={`s${i}`} center={[lat, lon]} radius={5} pathOptions={{ color: "#8f9297", fillColor: "#1c1c1e", weight: 2, fillOpacity: 1 }} />)}
       </MapContainer>
     </div>
   );

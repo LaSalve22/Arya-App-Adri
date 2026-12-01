@@ -9,11 +9,12 @@ export function Monogramme({ largeur = 32, couleur = "chrome", epaisseur = 16 }:
       {couleur === "chrome" && (
         <defs>
           <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="205" y2="160">
-            <stop offset="0" stopColor="#6e6e6e" />
-            <stop offset=".35" stopColor="#f7f7f7" />
-            <stop offset=".55" stopColor="#8a8a8a" />
-            <stop offset=".8" stopColor="#e8e8e8" />
-            <stop offset="1" stopColor="#9a9a9a" />
+            {/* Teintes du chrome selon le thème (variables --logo-1 à 5 de globals.css) */}
+            <stop offset="0" style={{ stopColor: "var(--logo-1, #6e6e6e)" }} />
+            <stop offset=".35" style={{ stopColor: "var(--logo-2, #f7f7f7)" }} />
+            <stop offset=".55" style={{ stopColor: "var(--logo-3, #8a8a8a)" }} />
+            <stop offset=".8" style={{ stopColor: "var(--logo-4, #e8e8e8)" }} />
+            <stop offset="1" style={{ stopColor: "var(--logo-5, #9a9a9a)" }} />
           </linearGradient>
         </defs>
       )}

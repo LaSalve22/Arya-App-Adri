@@ -23,7 +23,7 @@ export default function Carte({
           opacity={0.8}
           maxZoom={20}
         />
-        {parcelle && <GeoJSON key={JSON.stringify(parcelle).slice(0, 80)} data={parcelle as GeoJSON.GeoJsonObject} style={{ color: "#ffffff", weight: 2.5, fillColor: "#ffffff", fillOpacity: 0.12 }} />}
+        {parcelle && <GeoJSON key={JSON.stringify(parcelle).slice(0, 80)} data={parcelle as GeoJSON.GeoJsonObject} style={{ color: "#8f9297", weight: 2.5, fillColor: "#8f9297", fillOpacity: 0.15 }} />}
         {ventes?.map((v) =>
           v.lat != null && v.lon != null ? (
             <CircleMarker key={v.id} center={[v.lat, v.lon]} radius={6} pathOptions={{ color: "#bdbdbd", fillColor: "#bdbdbd", weight: 1, fillOpacity: 0.8 }}>

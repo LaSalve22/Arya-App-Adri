@@ -9,7 +9,7 @@ import {
 } from "@/lib/depot/profil";
 
 type Retour = { ok?: string; err?: string };
-const Message = ({ r }: { r: Retour }) => (r.err ? <p className="erreur">{r.err}</p> : r.ok ? <p className="puce bon">{r.ok}</p> : null);
+const Message = ({ r }: { r: Retour }) => (r.err ? <p className="erreur">{r.err}</p> : r.ok ? <p className="ok">{r.ok}</p> : null);
 
 export default function PageProfil() {
   const { actif, session, rafraichir } = useSession();

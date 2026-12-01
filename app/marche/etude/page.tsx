@@ -188,7 +188,7 @@ function PageEtude() {
 
       {charge && <p className="chargement">{charge}</p>}
       {err && <p className="erreur">{err}</p>}
-      {message && <p className="puce bon">{message}</p>}
+      {message && <p className="ok">{message}</p>}
 
       {etude && (
         <>

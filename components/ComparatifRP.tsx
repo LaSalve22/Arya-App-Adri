@@ -29,8 +29,8 @@ export default function ComparatifRP({ h, rp: rpBrut, setRp, mode = "tout", netA
   return (
     <div className="carte pile">
       <div className="entete">
-        <h2>{mode === "params" ? "Résidence principale : paramètres" : "Comparatif : marchand de biens ou résidence principale"}</h2>
-        <span className="doux petit">Même bien, même prix, mêmes travaux, même revente</span>
+        <h2>{mode === "params" ? "Financement et détention" : "Comparer : marchand de biens ou résidence principale"}</h2>
+        {mode !== "params" && <span className="doux petit">Même bien, même prix, mêmes travaux, même revente</span>}
       </div>
       <p className="doux petit">
         Résidence principale : achat en nom propre, tu habites le bien puis tu le revends. Pas de TVA, pas d'impôt sur les sociétés, plus-value

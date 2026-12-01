@@ -85,7 +85,7 @@ export default function ListeProjets({ type }: { type: TypeProjet }) {
       {!projets && !err && <p className="chargement">Chargement des projets…</p>}
       {projets && visibles.length === 0 && (
         <div className="carte">
-          <p>{archives ? "Aucun projet archivé." : <>Aucun projet {type} pour l'instant. Analyse un bien depuis <Link href="/analyse">Analyse</Link>, puis clique sur « Enregistrer en projet » et choisis « {type} ».</>}</p>
+          <p>{archives ? "Aucun projet archivé." : <>Aucun projet {type} pour l'instant. Analyse un bien depuis <Link href="/analyse">Analyse</Link>, choisis le parcours « {type === "RP" ? "Résidence principale" : "Marchand de biens"} » en haut de l'analyse, puis clique sur « Enregistrer en projet ».</>}</p>
         </div>
       )}
       {visibles.length > 0 && (

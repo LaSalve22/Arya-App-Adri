@@ -199,7 +199,7 @@ function DepuisJson({ lu }: { lu: Extract<Lu, { genre: "json" }> }) {
       setEtat("fait");
     } catch (e) { setErr((e as Error).message); setEtat(""); }
   }
-  if (etat === "fait") return <p className="puce bon">{lu.projets.length} projet(s) importé(s). <Link href="/projets/mdb">Voir les projets</Link></p>;
+  if (etat === "fait") return <p className="ok">{lu.projets.length} projet(s) importé(s). <Link href="/projets/mdb">Voir les projets</Link></p>;
   return (
     <div className="pile">
       <h3>{lu.nom} · {lu.projets.length} projet{lu.projets.length > 1 ? "s" : ""}</h3>

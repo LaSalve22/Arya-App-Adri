@@ -1,6 +1,7 @@
 // Rapport PDF d'une analyse, à destination d'une banque ou d'investisseurs.
 // Chargé uniquement au clic sur « Télécharger le PDF » (@react-pdf/renderer est volumineux).
-import { Document, Font, Line, Page, Path, Polyline, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { Defs, Document, Font, Line, LinearGradient, Page, Path, Polyline, Rect, Stop, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { ARGENT, FOND_DOUX, FiletChrome, ROUGE, couleurNiveau } from "./niveaux";
 import { TRACE_MONOGRAMME } from "@/components/Logo";
 import { NATURES_LOT, natureParDefaut, parUnite } from "@/lib/dvfLots";
 import { FORFAITS, LIBELLES_ETATS, LIBELLES_PIECES, chiffrer, montantLot, travauxDesLots } from "@/lib/travaux/plan";
@@ -34,7 +35,7 @@ const TRAIT = "#e0e0e0";
 
 export const s = StyleSheet.create({
   page: { padding: 36, paddingBottom: 48, fontSize: 9.5, fontFamily: "Inter", color: BLEU, lineHeight: 1.35 },
-  entete: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", borderBottomWidth: 2, borderBottomColor: BLEU, paddingBottom: 6, marginBottom: 14 },
+  entete: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 6 },
   logo: { flexDirection: "row", alignItems: "center", gap: 7 },
   logoNom: { fontSize: 14, fontFamily: "CormorantGras", letterSpacing: 2.2 },
   petit: { fontSize: 8, color: GRIS },
@@ -44,7 +45,7 @@ export const s = StyleSheet.create({
   total: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, borderTopWidth: 1.2, borderTopColor: BLEU, fontFamily: "InterGras" },
   kpis: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
   kpi: { width: "33.33%", padding: 4 },
-  kpiBox: { borderWidth: 0.8, borderColor: TRAIT, borderRadius: 4, padding: 7 },
+  kpiBox: { borderWidth: 0.8, borderColor: ARGENT, borderRadius: 4, padding: 7 },
   kpiV: { fontSize: 12.5, fontFamily: "InterGras" },
   verdict: { padding: 9, borderRadius: 4, marginVertical: 8 },
   deux: { flexDirection: "row", gap: 14 },
@@ -60,14 +61,17 @@ export function L({ l, v, gras }: { l: string; v: string; gras?: boolean }) {
 
 export function Entete({ titre }: { titre: string }) {
   return (
-    <View style={s.entete} fixed>
-      <View style={s.logo}>
-        <Svg width={20} height={15.6} viewBox="0 0 205 160">
-          <Polyline points={TRACE_MONOGRAMME} fill="none" stroke={BLEU} strokeWidth={17} strokeLinejoin="miter" strokeLinecap="square" />
-        </Svg>
-        <Text style={s.logoNom}>MADRIMMO</Text>
+    <View fixed style={{ marginBottom: 14 }}>
+      <View style={s.entete}>
+        <View style={s.logo}>
+          <Svg width={20} height={15.6} viewBox="0 0 205 160">
+            <Polyline points={TRACE_MONOGRAMME} fill="none" stroke={BLEU} strokeWidth={17} strokeLinejoin="miter" strokeLinecap="square" />
+          </Svg>
+          <Text style={s.logoNom}>MADRIMMO</Text>
+        </View>
+        <Text style={s.petit}>{titre}</Text>
       </View>
-      <Text style={s.petit}>{titre}</Text>
+      <FiletChrome hauteur={1.8} />
     </View>
   );
 }
@@ -76,8 +80,18 @@ export function Entete({ titre }: { titre: string }) {
 function Cachet({ largeur }: { largeur: number }) {
   return (
     <Svg width={largeur} height={(largeur * 340) / 280} viewBox="0 0 280 340">
-      <Rect x={2} y={2} width={276} height={336} fill="none" stroke={BLEU} strokeWidth={3} />
-      <Rect x={13} y={13} width={254} height={314} fill="none" stroke={BLEU} strokeWidth={1.2} />
+      {/* Double filet en chrome (dégradé argent), monogramme noir */}
+      <Defs>
+        <LinearGradient id="cachetChrome" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#5c5f63" />
+          <Stop offset="0.3" stopColor="#c9cbce" />
+          <Stop offset="0.5" stopColor="#8f9297" />
+          <Stop offset="0.75" stopColor="#e0e1e3" />
+          <Stop offset="1" stopColor="#55585c" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={2} y={2} width={276} height={336} fill="none" stroke="url(#cachetChrome)" strokeWidth={4} />
+      <Rect x={13} y={13} width={254} height={314} fill="none" stroke="url(#cachetChrome)" strokeWidth={1.4} />
       <Polyline points="58,200 58,80 113,160 168,80 223,200" fill="none" stroke={BLEU} strokeWidth={11} strokeLinejoin="miter" strokeLinecap="square" />
       <Line x1={60} y1={250} x2={220} y2={250} stroke={BLEU} strokeWidth={1.2} />
     </Svg>
@@ -178,7 +192,7 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
                 {a.sens.map((l) => (
                   <View key={l[0].remise} style={s.tr}>
                     <Text style={{ width: "22%" }}>- {pct(l[0].remise, 0)}</Text><Text style={{ width: "30%", textAlign: "right" }}>{eur(l[0].prix)}</Text>
-                    {l.map((x) => <Text key={x.scenario} style={{ width: "16%", textAlign: "right" }}>{pct(x.margeSurCA)}</Text>)}
+                    {l.map((x) => <Text key={x.scenario} style={{ width: "16%", textAlign: "right", color: couleurNiveau(x.margeSurCA, etat.margeCible) }}>{pct(x.margeSurCA)}</Text>)}
                   </View>
                 ))}
               </>
@@ -212,7 +226,7 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
           </View>
           <PlanParcelle fiche={fiche} />
         </View>
-        <View style={[s.verdict, { backgroundColor: "#f2f2f2", borderLeftWidth: 3, borderLeftColor: bon ? "#000000" : "#9a9a9a" }]}>
+        <View style={[s.verdict, { backgroundColor: FOND_DOUX, borderLeftWidth: 3, borderLeftColor: couleurNiveau(r.margeSurCA, etat.margeCible) ?? ARGENT }]}>
           <Text style={{ fontFamily: "InterGras" }}>
             {bon ? "Opération rentable" : "Opération à renégocier"} : marge de {pct(r.margeSurCA)} du chiffre d'affaires (cible {pct(etat.margeCible, 0)})
             {a.vel ? `, soit ${pct(a.vel.margeAnnualisee)}/an sur ${a.vel.dureeMois} mois de portage (cible ${pct(cibleVelocite(etat), 0)}/an).` : "."}
@@ -220,15 +234,15 @@ export default function RapportPDF({ etat, a, fiche, comps, libelle, inclureRP, 
         </View>
         <View style={s.kpis}>
           {[
-            ["Prix d'achat", eur(h.prixAcquisition), etat.prixAffiche ? `affiché ${eur(etat.prixAffiche)}` : ""],
-            ["Prix de revente", eur(r.recettes.chiffreAffaires), `scénario ${sc[h.scenario]}`],
-            ["Bénéfice brut", eur(r.beneficeBrut), `${pct(r.margeSurCA)} du CA`],
-            ["Vélocité du cash", a.vel ? `${pct(a.vel.margeAnnualisee)}/an` : "—", a.vel ? `${a.vel.dureeMois} mois de portage · cible ${pct(cibleVelocite(etat), 0)}/an` : "durée de portage à saisir"],
-            ["Bénéfice net", eur(r.beneficeNetSociete), "après IS"],
-            ["Besoin de financement", eur(a.plan.besoins.total), `fonds propres ${pct(a.plan.besoins.total ? a.fin.fondsPropres / a.plan.besoins.total : 0)}`],
-          ].map(([l, v, d]) => (
+            ["Prix d'achat", eur(h.prixAcquisition), etat.prixAffiche ? `affiché ${eur(etat.prixAffiche)}` : "", undefined],
+            ["Prix de revente", eur(r.recettes.chiffreAffaires), `scénario ${sc[h.scenario]}`, undefined],
+            ["Bénéfice brut", eur(r.beneficeBrut), `${pct(r.margeSurCA)} du CA · cible ${pct(etat.margeCible, 0)}`, couleurNiveau(r.margeSurCA, etat.margeCible)],
+            ["Vélocité du cash", a.vel ? `${pct(a.vel.margeAnnualisee)}/an` : "—", a.vel ? `${a.vel.dureeMois} mois de portage · cible ${pct(cibleVelocite(etat), 0)}/an` : "durée de portage à saisir", a.vel ? couleurNiveau(a.vel.margeAnnualisee, cibleVelocite(etat)) : undefined],
+            ["Bénéfice net", eur(r.beneficeNetSociete), "après IS", r.beneficeNetSociete < 0 ? ROUGE : undefined],
+            ["Besoin de financement", eur(a.plan.besoins.total), `fonds propres ${pct(a.plan.besoins.total ? a.fin.fondsPropres / a.plan.besoins.total : 0)}`, a.plan.ecart < 0 ? ROUGE : undefined],
+          ].map(([l, v, d, c]) => (
             <View key={l} style={[s.kpi, paysage ? { width: "16.66%" } : {}]}>
-              <View style={s.kpiBox}><Text style={s.petit}>{l}</Text><Text style={s.kpiV}>{v}</Text><Text style={s.petit}>{d}</Text></View>
+              <View style={[s.kpiBox, c ? { borderLeftWidth: 2.5, borderLeftColor: c } : {}]}><Text style={s.petit}>{l}</Text><Text style={[s.kpiV, c ? { color: c } : {}]}>{v}</Text><Text style={s.petit}>{d}</Text></View>
             </View>
           ))}
         </View>

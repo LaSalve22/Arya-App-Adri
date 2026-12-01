@@ -9,8 +9,15 @@ import "@fontsource/cormorant-garamond/600.css";
 import "./globals.css";
 import { Monogramme } from "@/components/Logo";
 import { EnteteDroite, Garde } from "@/components/Session";
+import BoutonTheme, { SCRIPT_THEME } from "@/components/Theme";
 
-export const viewport = { themeColor: "#000000", colorScheme: "dark" as const };
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+  colorScheme: "light dark" as const,
+};
 
 export const metadata: Metadata = {
   title: "MADRIMMO",
@@ -22,7 +29,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_THEME }} />
+      </head>
       <body>
         <Garde>
           <header className="barre">
@@ -39,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/importer">Importer</Link>
             </nav>
             <EnteteDroite />
+            <BoutonTheme />
           </header>
           <main>{children}</main>
         </Garde>
