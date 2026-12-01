@@ -33,6 +33,67 @@ export async function populationHistorique(code: string) {
   return lirePopulation(await observations("DS_POPULATIONS_HISTORIQUES", `GEO=COM-${code}`));
 }
 
+/** Code géographique Mélodi : commune (5 caractères) ou EPCI (SIREN à 9 chiffres). */
+export const geoInsee = (code: string) => (code.length === 9 ? `EPCI-${code}` : `COM-${code}`);
+
+export interface Demographie {
+  annee: number;
+  population: number;
+  /** Part des 65 ans et plus (le recensement ne publie pas de tranche « 60 ans et plus »). */
+  part65: number | null;
+  precedent: { annee: number; population: number } | null;
+  /** Évolution annuelle moyenne entre les deux derniers recensements publiés. */
+  croissance: number | null;
+}
+
+/** Population par âge du recensement (DS_RP_POPULATION_PRINC, SEX=_T) : total et 65 ans et plus. */
+export function lireDemographie(obs: Obs[]): Demographie | null {
+  const pop = new Map<number, number>(), p65 = new Map<number, number>();
+  for (const o of obs) {
+    const v = valeur(o), a = Number(o.dimensions.TIME_PERIOD);
+    if (v == null || !a || (o.dimensions.RP_MEASURE ?? "POP") !== "POP" || (o.dimensions.SEX ?? "_T") !== "_T") continue;
+    if (o.dimensions.AGE === "_T") pop.set(a, v);
+    else if (o.dimensions.AGE === "Y_GE65") p65.set(a, v);
+  }
+  const annees = [...pop.keys()].sort((a, b) => a - b);
+  if (!annees.length) return null;
+  const a = annees[annees.length - 1], population = pop.get(a)!;
+  const pa = annees.length > 1 ? annees[annees.length - 2] : null;
+  const precedent = pa ? { annee: pa, population: Math.round(pop.get(pa)!) } : null;
+  return {
+    annee: a,
+    population: Math.round(population),
+    part65: p65.has(a) && population ? p65.get(a)! / population : null,
+    precedent,
+    croissance: precedent && precedent.population ? Math.pow(population / precedent.population, 1 / (a - precedent.annee)) - 1 : null,
+  };
+}
+
+export async function demographie(code: string) {
+  return lireDemographie(await observations("DS_RP_POPULATION_PRINC", `GEO=${geoInsee(code)}&SEX=_T`));
+}
+
+export interface Chomage { annee: number; taux: number; actifs: number }
+
+/** Taux de chômage des 15-64 ans au sens du recensement : chômeurs (EMPSTA_ENQ 2) / actifs (1T2), dernière année. */
+export function lireChomage(obs: Obs[]): Chomage | null {
+  const parAnnee = new Map<number, { c?: number; a?: number }>();
+  for (const o of obs) {
+    const v = valeur(o), a = Number(o.dimensions.TIME_PERIOD);
+    if (v == null || !a || (o.dimensions.AGE ?? "Y15T64") !== "Y15T64") continue;
+    const e = parAnnee.get(a) ?? {};
+    if (o.dimensions.EMPSTA_ENQ === "2") e.c = v;
+    if (o.dimensions.EMPSTA_ENQ === "1T2") e.a = v;
+    parAnnee.set(a, e);
+  }
+  const ok = [...parAnnee.entries()].filter(([, e]) => e.c != null && e.a).sort(([a], [b]) => b - a)[0];
+  return ok ? { annee: ok[0], taux: ok[1].c! / ok[1].a!, actifs: Math.round(ok[1].a!) } : null;
+}
+
+export async function chomage(code: string) {
+  return lireChomage(await observations("DS_RP_EMPLOI_LR_PRINC", `GEO=${geoInsee(code)}&SEX=_T&EDUC=_T&AGE=Y15T64`));
+}
+
 export interface Logements {
   annee: number;
   total: number;
@@ -83,7 +144,7 @@ export function lireLogements(obs: Obs[]): Logements | null {
 
 export async function logements(code: string) {
   const f = "BUILD_END=_T&CARS=_T&NRG_SRC=_T&CARPARK=_T&NOR=_T&L_STAY=_T";
-  return lireLogements(await observations("DS_RP_LOGEMENT_PRINC", `GEO=COM-${code}&${f}`));
+  return lireLogements(await observations("DS_RP_LOGEMENT_PRINC", `GEO=${geoInsee(code)}&${f}`));
 }
 
 export interface Revenus { annee: number; niveauVieMedian: number | null; tauxPauvrete: number | null }

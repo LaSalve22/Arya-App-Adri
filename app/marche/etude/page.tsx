@@ -35,6 +35,7 @@ function PageEtude() {
   const [etude, setEtude] = useState<Etude | null>(null);
   const [enregistree, setEnregistree] = useState<EtudeEnregistree | null>(null);
   const [synthese, setSynthese] = useState("");
+  const [travaux, setTravaux] = useState(1000);
   const [notes, setNotes] = useState("");
   const [prive, setPrive] = useState(false);
   const [charge, setCharge] = useState<string | null>(null);
@@ -120,7 +121,7 @@ function PageEtude() {
       const [{ pdf }, { default: EtudePDF }, profil] = await Promise.all([import("@react-pdf/renderer"), import("@/components/pdf/EtudePDF"), import("@/lib/depot/profil")]);
       const [p, s] = await Promise.all([profil.lireProfil().catch(() => null), profil.lireSociete().catch(() => null)]);
       const format = window.matchMedia("(min-width: 1024px)").matches ? "paysage" : "portrait";
-      const blob = await pdf(<EtudePDF etude={etude} synthese={synthese} notes={notes} format={format} signature={profil.signatureDuDossier(p, s)} />).toBlob();
+      const blob = await pdf(<EtudePDF etude={etude} synthese={synthese} notes={notes} format={format} signature={profil.signatureDuDossier(p, s)} travaux={travaux} />).toBlob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `MADRIMMO_etude_${etude.perimetre.communes.map((c) => c.nom).join("-").replace(/[^\wÀ-ÿ-]+/g, "-")}_${new Date().toISOString().slice(0, 10)}.pdf`;
@@ -205,7 +206,7 @@ function PageEtude() {
             <p className="doux petit">Une étude enregistrée garde ses chiffres à sa date ; « Actualiser l'étude » les recalcule.</p>
           </div>
 
-          <RapportEtude etude={etude} centre={centre} />
+          <RapportEtude etude={etude} centre={centre} travaux={travaux} setTravaux={setTravaux} />
 
           <div className="carte pile">
             <h2>Synthèse de Claude</h2>

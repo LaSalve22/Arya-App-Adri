@@ -44,6 +44,9 @@ function decouper(ligne: string): string[] {
  * On garde les ventes simples : un seul logement (maison ou appartement, dépendances tolérées),
  * ou un terrain nu, ou un seul local d'activité.
  */
+/** Natures de mutation retenues : ventes de gré à gré, VEFA (logements neufs) et adjudications. */
+export const NATURES_VENTE = new Set(["Vente", "Vente en l'état futur d'achèvement", "Adjudication"]);
+
 export function parserDVF(csv: string): Vente[] {
   const lignes = csv.split(/\r?\n/).filter(Boolean);
   if (lignes.length < 2) return [];
@@ -58,7 +61,7 @@ export function parserDVF(csv: string): Vente[] {
   const groupes = new Map<string, string[][]>();
   for (let k = 1; k < lignes.length; k++) {
     const c = decouper(lignes[k]);
-    if (c[I.nature] !== "Vente") continue;
+    if (!NATURES_VENTE.has(c[I.nature])) continue;
     const g = groupes.get(c[I.id]);
     if (g) g.push(c); else groupes.set(c[I.id], [c]);
   }
