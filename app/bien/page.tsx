@@ -114,6 +114,7 @@ function Analyse() {
         travauxPlan: completerPlan(p.travauxPlan),
         coutsPct: p.coutsPct,
         velociteCible: p.velociteCible,
+        demandePret: p.demandePret,
       });
     } else {
       const h = base.hypotheses;
@@ -221,6 +222,7 @@ function Analyse() {
       travauxPlan: etat.travauxPlan,
       coutsPct: etat.coutsPct,
       velociteCible: etat.velociteCible,
+      demandePret: etat.demandePret,
       creeLe: projet?.creeLe ?? new Date().toISOString(),
       majLe: new Date().toISOString(),
       ...(projet

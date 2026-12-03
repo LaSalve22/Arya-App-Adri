@@ -75,6 +75,26 @@ export const CATALOGUE: ArticleCatalogue[] = [
   a("pac-mono", "Second œuvre", "PAC air/air mono-split", "u", 1100, 1600, 2300, 0.1, P("chauffage")),
   a("pac-multi", "Second œuvre", "PAC air/air multi-split 2 unités", "u", 2200, 3200, 4400, 0.1, P("chauffage")),
   a("pac-eau", "Second œuvre", "PAC air/eau", "u", 6500, 8500, 11500, 0.055, P("chauffage"), "Rénovation énergétique : TVA 5,5 %"),
+  // Détail électricité
+  a("tableau-elec", "Électricité", "Tableau électrique et protections (différentiels, disjoncteurs)", "u", 700, 1100, 1600, 0.1, P("electricite")),
+  a("terre", "Électricité", "Mise à la terre et liaison équipotentielle", "u", 300, 500, 800, 0.1, P("electricite")),
+  a("point-elec", "Électricité", "Prise ou point lumineux (création ou remplacement)", "u", 60, 90, 140, 0.1, P("electricite")),
+  a("interphone", "Électricité", "Interphone ou visiophone", "u", 250, 450, 800, 0.1, P("electricite")),
+  a("consuel", "Électricité", "Attestation Consuel ou diagnostic électrique", "u", 150, 200, 300, 0.2, P("electricite")),
+  // Détail plomberie
+  a("alim-per", "Plomberie", "Alimentation eau PER ou multicouche", "ml", 25, 40, 60, 0.1, P("sanitaires")),
+  a("evacuation", "Plomberie", "Évacuations PVC", "ml", 30, 45, 70, 0.1, P("sanitaires")),
+  a("chauffe-eau-elec", "Plomberie", "Chauffe-eau électrique 200 L", "u", 600, 900, 1300, 0.1, P("sanitaires")),
+  a("vasque", "Plomberie", "Meuble vasque et robinetterie", "u", 250, 500, 1000, 0.1, P("sanitaires")),
+  a("evier", "Plomberie", "Évier et robinetterie cuisine", "u", 200, 350, 650, 0.1, P("sanitaires")),
+  // Détail chauffage
+  a("radiateur-inertie", "Chauffage", "Radiateur électrique à inertie", "u", 350, 600, 950, 0.1, P("chauffage")),
+  a("seche-serviettes", "Chauffage", "Sèche-serviettes électrique", "u", 250, 400, 650, 0.1, P("chauffage")),
+  a("chaudiere-gaz", "Chauffage", "Chaudière gaz à condensation", "u", 3500, 4800, 6500, 0.055, P("chauffage"), "Rénovation énergétique : TVA 5,5 %"),
+  a("poele-granules", "Chauffage", "Poêle à granulés (avec conduit)", "u", 3500, 5000, 7000, 0.055, P("chauffage"), "Rénovation énergétique : TVA 5,5 %"),
+  a("plancher-chauffant", "Chauffage", "Plancher chauffant hydraulique", "m²", 50, 75, 110, 0.1, P("chauffage")),
+  a("radiateur-eau", "Chauffage", "Radiateur eau chaude (fourni posé, raccordé)", "u", 350, 550, 850, 0.1, P("chauffage")),
+  a("thermostat", "Chauffage", "Thermostat programmable ou connecté", "u", 150, 250, 400, 0.055, P("chauffage")),
   // Finitions
   a("ragreage", "Finitions", "Ragréage autolissant", "m²", 8, 12, 20, 0.1, P("finitions")),
   a("stratifie", "Finitions", "Parquet stratifié", "m²", 18, 28, 40, 0.1, P("finitions")),
@@ -101,5 +121,17 @@ export const CATALOGUE: ArticleCatalogue[] = [
 ];
 
 export const ARTICLES: Record<string, ArticleCatalogue> = Object.fromEntries(CATALOGUE.map((x) => [x.id, x]));
+
+/** Corps d'état techniques qu'on peut détailler ligne par ligne. */
+export type Domaine = "electricite" | "plomberie" | "chauffage";
+export const LIBELLES_DOMAINES: Record<Domaine, string> = { electricite: "Électricité", plomberie: "Plomberie", chauffage: "Chauffage et eau chaude" };
+export const ARTICLES_DOMAINE: Record<Domaine, string[]> = {
+  electricite: ["electricite", "tableau-elec", "terre", "point-elec", "vmc", "interphone", "consuel"],
+  plomberie: ["plomberie", "alim-per", "evacuation", "wc", "vasque", "evier", "chauffe-eau-elec"],
+  chauffage: ["pac-mono", "pac-multi", "pac-eau", "radiateur-inertie", "seche-serviettes", "chaudiere-gaz", "poele-granules", "plancher-chauffant", "radiateur-eau", "thermostat", "chauffe-eau"],
+};
+export const DOMAINE_ARTICLE: Record<string, Domaine> = Object.fromEntries(
+  (Object.entries(ARTICLES_DOMAINE) as [Domaine, string[]][]).flatMap(([d, ids]) => ids.map((id) => [id, d])),
+);
 
 export const LIBELLES_GAMME: Record<Gamme, string> = { bas: "Entrée de gamme", moyen: "Milieu de gamme", haut: "Haut de gamme" };

@@ -25,7 +25,7 @@ export function completerPlan(p: Partial<PlanTravaux> | undefined | null): PlanT
   return {
     ...d,
     ...p,
-    pieces: (p.pieces ?? []).map((x, i) => ({ id: x.id ?? `l${i}`, type: x.type ?? "autre", surface: x.surface ?? null, etat: x.etat ?? "bon", remarques: x.remarques })),
+    pieces: (p.pieces ?? []).map((x, i) => ({ id: x.id ?? `l${i}`, type: x.type ?? "autre", surface: x.surface ?? null, etat: x.etat ?? "bon", remarques: x.remarques, prix: x.prix ?? null })),
     general: { ...generalParDefaut(), ...p.general },
     projet: { ...projetParDefaut(), ...p.projet },
     lignes: p.lignes ?? [],

@@ -4,7 +4,7 @@ import { basculeImmeubleNeuf, calculerBilan } from "@/lib/bilan/calcul";
 import { CATALOGUE } from "./catalogue";
 import { analyserDescription } from "./dictee";
 import { demarches, type ContexteDemarches } from "./demarches";
-import { chiffrer, planParDefaut, projetParDefaut, proposerTravaux, reportDevis, reportForfait, type PlanTravaux } from "./plan";
+import { chiffrer, estimationPiece, lignesAutoDomaine, planParDefaut, projetParDefaut, proposerTravaux, reportDevis, reportForfait, type PlanTravaux } from "./plan";
 
 const base = () => ({ ...budgetVide(), surfaceTotale: 65, surfaceCarrez: 65 });
 const ctx = (p: Partial<ContexteDemarches> = {}): ContexteDemarches => ({ typeBien: "Maison", secteurPatrimonial: false, grosOeuvre: false, travaux: true, immeubleNeuf: false, surface: 65, ...p });
@@ -180,5 +180,55 @@ describe("travaux par lot", () => {
     // Électricité : 100 % sur 60 m² et 30 % sur 40 m² → 72 %
     expect(r.travaux.secondOeuvre.electricite.pctRenove).toBeCloseTo(0.72, 6);
     expect(basculeImmeubleNeuf(r.travaux).immeubleNeuf).toBe(false);
+  });
+});
+
+describe("prix saisis et détail par corps d'état", () => {
+  const pl = (): PlanTravaux => ({
+    ...planParDefaut(),
+    surface: 50,
+    pieces: [
+      { id: "c", type: "cuisine", surface: 10, etat: "refaire", prix: 6000 },
+      { id: "s", type: "sejour", surface: 25, etat: "renover" },
+      { id: "b", type: "salle_de_bain", surface: 5, etat: "bon" },
+    ],
+  });
+  it("une pièce avec un prix saisi ne génère qu'une ligne libre", () => {
+    const p = proposerTravaux(pl(), 50);
+    expect(p.lignes.some((l) => l.id === "cuisine" || l.id === "electromenager")).toBe(false);
+    const libre = p.lignes.find((l) => l.id === "libre-c")!;
+    expect(libre.prix).toBe(6000);
+    const c = chiffrer([libre], "moyen")[0];
+    expect(c.ttc).toBe(6000);
+    expect(c.destination).toEqual({ type: "poste", poste: "finitions" });
+    // le séjour garde son chiffrage automatique
+    expect(p.lignes.find((l) => l.id === "electricite")!.quantite).toBe(25);
+  });
+  it("un prix unitaire retouché remplace celui du catalogue, une ligne libre va dans son poste", () => {
+    const lignes = chiffrer([{ id: "electricite", quantite: 10, origine: "", prix: 100 }, { id: "libre-u1", quantite: 1, origine: "", prix: 3000, libelle: "Plombier", poste: "sanitaires" }], "moyen");
+    expect(lignes[0].ttc).toBe(1000);
+    expect(lignes[0].prixCatalogue).toBe(70);
+    const plan = { ...pl(), mode: "detail" as const, lignes: lignes.map(({ id, quantite, origine, prix, libelle, poste }) => ({ id, quantite, origine, prix, libelle, poste })) };
+    const r = reportDevis(base(), plan, {}, 50);
+    expect(r.travaux.secondOeuvre.sanitaires.montantTTC).toBe(3000);
+    expect(r.travaux.secondOeuvre.electricite.montantTTC).toBe(1000);
+  });
+  it("le chauffage détaillé remplace la PAC automatique", () => {
+    const base0 = { ...pl(), general: { ...pl().general, chauffage: "a_refaire" as const } };
+    expect(proposerTravaux(base0, 50).lignes.some((l) => l.id.startsWith("pac-"))).toBe(true);
+    const auto = lignesAutoDomaine(base0, 50, "chauffage");
+    expect(auto.map((l) => l.id)).toEqual(expect.arrayContaining(["chauffe-eau"]));
+    const detaille = { ...base0, detail: { chauffage: [{ id: "radiateur-inertie", quantite: 4, origine: "", prix: 500 }] } };
+    const p = proposerTravaux(detaille, 50);
+    expect(p.lignes.some((l) => l.id.startsWith("pac-") || l.id === "chauffe-eau")).toBe(false);
+    expect(chiffrer(p.lignes.filter((l) => l.id === "radiateur-inertie"), "moyen")[0].ttc).toBe(2000);
+  });
+  it("estimation d'une pièce seule", () => {
+    const plan = pl();
+    expect(estimationPiece(plan.pieces[2], plan, 50)).toBe(0); // bon état
+    const sejour = estimationPiece(plan.pieces[1], plan, 50);
+    const seul = chiffrer(proposerTravaux({ ...plan, pieces: [plan.pieces[1]] }, 50).lignes, "moyen").reduce((s, l) => s + l.ttc, 0);
+    expect(sejour).toBeCloseTo(seul, 6);
+    expect(estimationPiece(plan.pieces[0], plan, 50)).toBeGreaterThan(4000); // ignore le prix saisi
   });
 });

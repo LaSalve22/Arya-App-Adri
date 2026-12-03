@@ -1,5 +1,6 @@
 // Projets enregistrés dans le navigateur (localStorage). Une base de données prendra le relais plus tard.
 import type { Hypotheses } from "./bilan/types";
+import type { DemandePret } from "./bilan/dossierBancaire";
 import type { OptionsRP } from "./bilan/residence";
 import type { ProfilMdB } from "./bilan/profil";
 import type { Caracteristiques, CleCout, CoutsTechniques } from "./etat";
@@ -34,6 +35,7 @@ export interface Projet {
   travauxPlan?: PlanTravaux;
   coutsPct?: Partial<Record<CleCout, number>>;
   velociteCible?: number;
+  demandePret?: DemandePret;
   creeLe: string;
   majLe: string;
 }
