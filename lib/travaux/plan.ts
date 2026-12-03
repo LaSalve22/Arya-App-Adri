@@ -2,7 +2,7 @@
 // forfait rapide au m² ou devis détaillé par lots, et report dans le bilan.
 import type { BudgetTravaux, Hypotheses, Lot, PosteTravaux } from "@/lib/bilan/types";
 import type { CoutsTechniques } from "@/lib/etat";
-import { ARTICLES, type Gamme, type PosteBilan } from "./catalogue";
+import { ARTICLES, DOMAINE_ARTICLE, type Destination, type Domaine, type Gamme, type PosteBilan } from "./catalogue";
 
 export type TypePiece = "sejour" | "cuisine" | "chambre" | "salle_de_bain" | "wc" | "entree" | "exterieur" | "autre";
 export type EtatPiece = "bon" | "rafraichir" | "renover" | "refaire";
@@ -19,6 +19,8 @@ export interface Piece {
   surface: number | null;
   etat: EtatPiece;
   remarques?: string;
+  /** Montant TTC saisi à la main : remplace le chiffrage automatique de la pièce. */
+  prix?: number | null;
 }
 
 export interface ElementsGeneraux {
@@ -56,10 +58,32 @@ export interface OptionsProjet {
 export type Forfait = "rafraichissement" | "global" | "rehabilitation";
 
 export interface LigneDevis {
+  /** Id de l'article du catalogue, ou « libre-… » pour une ligne saisie à la main. */
   id: string;
   quantite: number;
   origine: string;
+  /** Prix unitaire TTC saisi : remplace celui du catalogue. */
+  prix?: number | null;
+  /** Ligne libre : libellé et poste du bilan. */
+  libelle?: string;
+  poste?: PosteBilan;
 }
+
+export const estLibre = (l: LigneDevis) => l.id.startsWith("libre-");
+let compteurLibre = 0;
+/** Ligne libre ajoutée dans le devis (conservée quand on régénère le devis). */
+export const idLibre = () => `libre-u${Date.now().toString(36)}${(compteurLibre++).toString(36)}`;
+
+/** Poste du bilan d'une pièce chiffrée à la main. */
+export const POSTE_PIECE: Record<TypePiece, PosteBilan> = {
+  sejour: "finitions", cuisine: "finitions", chambre: "finitions", salle_de_bain: "sanitaires", wc: "sanitaires", entree: "finitions", exterieur: "voirie", autre: "finitions",
+};
+
+export const LIBELLES_POSTES: Record<PosteBilan, string> = {
+  fondations: "Fondations", structure: "Structure", facades: "Façades", huisseries: "Menuiseries", cloisons: "Cloisons, isolation", sanitaires: "Plomberie, sanitaires",
+  chauffage: "Chauffage", electricite: "Électricité", planchers: "Planchers", honorairesTechniques: "Honoraires techniques", raccordements: "Raccordements",
+  voirie: "Extérieurs, voirie", finitions: "Finitions, aménagement",
+};
 
 export interface PlanTravaux {
   /** forfait : un forfait pour tout le bien ; detail : devis par lots de travaux ; lots : un forfait ou un montant par lot revendu. */
@@ -72,6 +96,8 @@ export interface PlanTravaux {
   general: ElementsGeneraux;
   projet: OptionsProjet;
   lignes: LigneDevis[];
+  /** Électricité, plomberie ou chauffage détaillés ligne par ligne : remplacent le chiffrage automatique du domaine. */
+  detail?: Partial<Record<Domaine, LigneDevis[]>>;
   /** % rénové par élément calculé avec le devis (critères de requalification). */
   pct?: Partial<Record<string, number>>;
   /** Texte libre (dictée, notes). */
@@ -175,8 +201,9 @@ export function proposerTravaux(plan: PlanTravaux, surfaceBien: number | null): 
   const { pieces, general: g, projet } = plan;
   const surfaces = surfacesPieces(pieces, plan.surface ?? surfaceBien);
   const lignes: LigneDevis[] = [];
+  let muet = false; // pièce chiffrée à la main : on compte les surfaces, sans générer de lignes
   const ajout = (id: string, quantite: number, origine: string) => {
-    if (!(quantite > 0)) return;
+    if (muet || !(quantite > 0)) return;
     const q = Math.round(quantite * 10) / 10;
     const l = lignes.find((x) => x.id === id);
     if (l) { l.quantite = Math.round((l.quantite + q) * 10) / 10; l.origine = `${l.origine} · ${origine}`; }
@@ -196,6 +223,11 @@ export function proposerTravaux(plan: PlanTravaux, surfaceBien: number | null): 
     const nom = LIBELLES_PIECES[p.type];
     const perim = 4 * Math.sqrt(Math.max(s, 1));
     const murs = perim * 2.5 + s; // murs et plafond
+    muet = false;
+    if (p.prix != null && p.prix > 0) {
+      lignes.push({ id: `libre-${p.id}`, quantite: 1, prix: p.prix, libelle: `${nom} : prix saisi`, poste: POSTE_PIECE[p.type], origine: `${nom}${p.remarques ? ` · ${p.remarques}` : ""}` });
+      muet = true;
+    }
     if (p.type === "exterieur") {
       if (p.etat === "renover" || p.etat === "refaire") ajout("beton-desactive", p.surface ?? 15, nom);
       continue;
@@ -235,6 +267,7 @@ export function proposerTravaux(plan: PlanTravaux, surfaceBien: number | null): 
       surfPlanchers += s;
     }
   }
+  muet = false;
 
   // Éléments généraux
   if (elecGlobale) { ajout("electricite", surfaceHabitable, "Électricité à refaire"); surfElec = surfaceHabitable; }
@@ -276,6 +309,13 @@ export function proposerTravaux(plan: PlanTravaux, surfaceBien: number | null): 
   if (projet.compteursACreer && !projet.division) ajout("raccordement", 2, "Compteurs à créer");
   if (projet.surfaceCreee > 0) ajout("plans-2d", 1, "Surface créée");
   if (projet.placesParking > 0) ajout("parking", projet.placesParking * 12.5, "Places de stationnement");
+
+  // Domaines détaillés à la main : leurs lignes remplacent le chiffrage automatique.
+  const detailles = (Object.keys(plan.detail ?? {}) as Domaine[]).filter((d) => plan.detail?.[d]);
+  if (detailles.length) {
+    for (let i = lignes.length - 1; i >= 0; i--) if (detailles.includes(DOMAINE_ARTICLE[lignes[i].id])) lignes.splice(i, 1);
+    for (const d of detailles) for (const l of plan.detail![d]!) if (l.quantite > 0) lignes.push({ ...l });
+  }
   const grosOeuvre = lignes.some((l) => ARTICLES[l.id]?.destination.type === "poste" && ["structure", "fondations", "facades"].includes((ARTICLES[l.id].destination as { poste: string }).poste));
   if (grosOeuvre) ajout("do", 1, "Gros œuvre");
 
@@ -308,15 +348,37 @@ export interface LigneChiffree extends LigneDevis {
   prixUnitaire: number;
   ttc: number;
   tva: number;
+  /** Prix du catalogue pour la gamme (absent pour une ligne libre). */
+  prixCatalogue: number | null;
+  destination: Destination;
 }
 
 export function chiffrer(lignes: LigneDevis[], gamme: Gamme): LigneChiffree[] {
-  return lignes.flatMap((l) => {
+  return lignes.flatMap((l): LigneChiffree[] => {
+    if (estLibre(l)) {
+      const ttc = (l.prix ?? 0) * l.quantite;
+      return [{ ...l, lot: l.libelle || "Ligne libre", categorie: "Saisie manuelle", unite: "u", prixUnitaire: l.prix ?? 0, prixCatalogue: null, ttc, tva: (ttc / 1.1) * 0.1, destination: { type: "poste", poste: l.poste ?? "finitions" } as Destination }];
+    }
     const art = ARTICLES[l.id];
     if (!art) return [];
-    const ttc = art.prix[gamme] * l.quantite;
-    return [{ ...l, lot: art.lot, categorie: art.categorie, unite: art.unite, prixUnitaire: art.prix[gamme], ttc, tva: art.tva ? (ttc / (1 + art.tva)) * art.tva : 0 }];
+    const pu = l.prix ?? art.prix[gamme];
+    const ttc = pu * l.quantite;
+    return [{ ...l, lot: art.lot, categorie: art.categorie, unite: art.unite, prixUnitaire: pu, prixCatalogue: art.prix[gamme], ttc, tva: art.tva ? (ttc / (1 + art.tva)) * art.tva : 0, destination: art.destination }];
   });
+}
+
+/** Montant TTC estimé d'une pièce seule (sans les éléments généraux ni le projet), hors prix saisi. */
+export function estimationPiece(piece: Piece, plan: PlanTravaux, surfaceBien: number | null): number {
+  const surface = surfacesPieces(plan.pieces, plan.surface ?? surfaceBien).get(piece.id) ?? 0;
+  const seule: PlanTravaux = { ...plan, pieces: [{ ...piece, prix: null, surface }], general: generalParDefaut(), projet: projetParDefaut(), detail: undefined };
+  return chiffrer(proposerTravaux(seule, surface).lignes, plan.gamme).reduce((s, l) => s + l.ttc, 0);
+}
+
+/** Lignes que l'automatique génère pour un domaine : point de départ du détail. */
+export function lignesAutoDomaine(plan: PlanTravaux, surfaceBien: number | null, d: Domaine): LigneDevis[] {
+  const detail = { ...(plan.detail ?? {}) };
+  delete detail[d];
+  return proposerTravaux({ ...plan, detail }, surfaceBien).lignes.filter((l) => DOMAINE_ARTICLE[l.id] === d);
 }
 
 const POSTES_GROS: CleGros[] = ["fondations", "structure", "facades"];
@@ -362,7 +424,7 @@ export function reportDevis(base: BudgetTravaux, plan: PlanTravaux, pct: Proposi
   const coutsTechniques: Partial<CoutsTechniques> = {};
   let assuranceDO = 0;
   for (const l of lignes) {
-    const d = ARTICLES[l.id].destination;
+    const d = l.destination;
     if (d.type === "poste") {
       const x = (m[d.poste] ??= { ttc: 0, tva: 0 });
       x.ttc += l.ttc;

@@ -2,12 +2,13 @@
 import { useMemo, useRef, useState } from "react";
 import Dictee from "@/components/Dictee";
 import { appliquerCoutsTechniques, type CoutsTechniques, type EtatAnalyse } from "@/lib/etat";
-import { CATALOGUE, LIBELLES_GAMME, type Gamme } from "@/lib/travaux/catalogue";
+import { ARTICLES, ARTICLES_DOMAINE, CATALOGUE, LIBELLES_DOMAINES, LIBELLES_GAMME, type Domaine, type Gamme, type PosteBilan } from "@/lib/travaux/catalogue";
 import { analyserDescription, type Compris } from "@/lib/travaux/dictee";
 import { demarchesDuBien, LIBELLES_INTERLOCUTEURS, type Interlocuteur } from "@/lib/travaux/demarches";
 import {
-  FORFAITS, LIBELLES_ETATS, LIBELLES_PIECES, appliquerReport, chiffrer, idPiece, montantLot, piecesTypologie, proposerTravaux, reportDevis, reportForfait, reportLots, travauxDesLots,
-  type EtatPiece, type Forfait, type PlanTravaux, type TypePiece,
+  FORFAITS, LIBELLES_ETATS, LIBELLES_PIECES, LIBELLES_POSTES, appliquerReport, chiffrer, estimationPiece, estLibre, idLibre, idPiece, lignesAutoDomaine, montantLot, piecesTypologie, proposerTravaux,
+  reportDevis, reportForfait, reportLots, travauxDesLots,
+  type EtatPiece, type Forfait, type LigneDevis, type PlanTravaux, type TypePiece,
 } from "@/lib/travaux/plan";
 import type { Lot, NatureLot, NatureOperation, RegimeTVA } from "@/lib/bilan/types";
 import { NATURES_LOT, estimerLot, natureParDefaut, parUnite } from "@/lib/dvfLots";
@@ -84,13 +85,27 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
     setCompris(c.resume.length ? c.resume : ["rien de précis : reformule avec les pièces et leur état (« cuisine à refaire, deux chambres à rafraîchir »)"]);
   }
 
-  function genererDevis() {
-    const p = proposerTravaux(plan, surfaceBien);
-    const np: PlanTravaux = { ...plan, mode: "detail", lignes: p.lignes, pct: p.pct as Record<string, number> };
+  function genererDevis(p0: PlanTravaux = plan) {
+    const p = proposerTravaux(p0, surfaceBien);
+    // On garde les prix unitaires retouchés et les lignes libres ajoutées à la main.
+    const prixRetouches = new Map(p0.lignes.filter((l) => l.prix != null && !estLibre(l)).map((l) => [l.id, l.prix]));
+    const lignesNouvelles = p.lignes.map((l) => (l.prix == null && prixRetouches.has(l.id) ? { ...l, prix: prixRetouches.get(l.id) } : l));
+    const ajoutees = p0.lignes.filter((l) => l.id.startsWith("libre-u"));
+    const np: PlanTravaux = { ...p0, mode: "detail", lignes: [...lignesNouvelles, ...ajoutees], pct: p.pct as Record<string, number> };
     setEtat(appliquerPlan(etat, np));
   }
+  /** Modifie le plan ; si le devis détaillé est actif, il est régénéré aussitôt. */
+  const majPlanEtDevis = (p: Partial<PlanTravaux>) => {
+    const np = { ...plan, ...p };
+    if (plan.mode === "detail") genererDevis(np);
+    else setEtat({ ...etat, travauxPlan: np });
+  };
 
   const lignes = useMemo(() => chiffrer(plan.lignes, plan.gamme), [plan.lignes, plan.gamme]);
+  const estimations = useMemo(() => new Map(plan.pieces.map((p) => [p.id, estimationPiece(p, plan, surfaceBien)])), [plan, surfaceBien]);
+  const totalPieces = plan.pieces.reduce((s, p) => s + (p.prix != null && p.prix > 0 ? p.prix : estimations.get(p.id) ?? 0), 0);
+  const [libre, setLibre] = useState<{ libelle: string; montant: number; poste: PosteBilan } | null>(null);
+  const [ouvert, setOuvert] = useState<Domaine | null>(null);
   const totalDevis = lignes.reduce((s, l) => s + l.ttc, 0);
   const categories = [...new Set(lignes.map((l) => l.categorie))];
   const proposition = useMemo(() => (plan.pieces.length ? proposerTravaux(plan, surfaceBien) : null), [plan, surfaceBien]);
@@ -121,6 +136,16 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
     }
   }
   const totalLots = travauxDesLots(h.lots).reduce((s, l) => s + montantLot(l), 0);
+
+  const sousTotal = (d: Domaine) => chiffrer(plan.detail?.[d] ?? [], plan.gamme).reduce((s, l) => s + l.ttc, 0);
+  const BoutonDetaille = ({ d }: { d: Domaine }) => <span className="puce" style={{ justifySelf: "start" }}>détaillé · {eur(sousTotal(d))}</span>;
+  const BoutonDetailler = ({ d }: { d: Domaine }) => (
+    <button type="button" className="lien petit" style={{ justifySelf: "start" }} onClick={() => {
+      if (ouvert === d) { setOuvert(null); return; }
+      if (!plan.detail?.[d]) majPlanEtDevis({ detail: { ...plan.detail, [d]: lignesAutoDomaine(plan, surfaceBien, d) } });
+      setOuvert(d);
+    }}>{ouvert === d ? "Fermer le détail" : plan.detail?.[d] ? "Modifier le détail" : "Détailler"}</button>
+  );
 
   return (
     <div className="pile">
@@ -230,7 +255,7 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
         {plan.pieces.length ? (
           <div className="defile">
             <table className="t">
-              <thead><tr><th>Pièce</th><th className="n">Surface</th><th>État</th><th>Remarques</th><th /></tr></thead>
+              <thead><tr><th>Pièce</th><th className="n">Surface</th><th>État</th><th className="n">Estimation</th><th className="n">Prix saisi</th><th>Remarques</th><th /></tr></thead>
               <tbody>
                 {plan.pieces.map((p) => (
                   <tr key={p.id}>
@@ -247,30 +272,41 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
                         ))}
                       </div>
                     </td>
+                    <td className="n doux" style={p.prix ? { textDecoration: "line-through" } : undefined}>{eur(estimations.get(p.id) ?? 0)}</td>
+                    <td className="n">
+                      <Num v={p.prix ?? undefined} pas={100} largeur={90} suffixe="€" set={(n) => majPlanEtDevis({ pieces: plan.pieces.map((x) => (x.id === p.id ? { ...x, prix: n > 0 ? n : null } : x)) })} />
+                    </td>
                     <td><input value={p.remarques ?? ""} onChange={(e) => majPiece(p.id, { remarques: e.target.value })} placeholder="ex. parquet à garder" /></td>
                     <td><button className="lien" onClick={() => setPlan({ pieces: plan.pieces.filter((x) => x.id !== p.id) })}>Retirer</button></td>
                   </tr>
                 ))}
+                <tr className="total"><td>Total des pièces</td><td /><td /><td /><td className="n">{eur(totalPieces)}</td><td colSpan={2} className="doux petit">prix saisis, sinon estimation ({LIBELLES_GAMME[plan.gamme].toLowerCase()})</td></tr>
               </tbody>
             </table>
           </div>
         ) : <p className="doux">Aucune pièce : dicte une description, choisis une typologie (T1 à T5) ou ajoute les pièces une par une.</p>}
         <div className="ligne">
           <button className="btn" onClick={() => setPlan({ pieces: [...plan.pieces, { id: idPiece(), type: "chambre", surface: null, etat: "renover" }] })}>Ajouter une pièce</button>
-          <button className="btn principal" disabled={!plan.pieces.length} onClick={genererDevis}>Générer le devis détaillé</button>
+          <button className="btn principal" disabled={!plan.pieces.length} onClick={() => genererDevis()}>Générer le devis détaillé</button>
         </div>
 
         <h3>Éléments généraux</h3>
         <div className="grille3">
           <Champ label="Électricité">
-            <select value={plan.general.electricite} onChange={(e) => setGeneral({ electricite: e.target.value as never })}>
-              <option value="ok">Aux normes</option><option value="a_reprendre">À reprendre par pièce</option><option value="a_refaire">À refaire entièrement</option>
-            </select>
+            {plan.detail?.electricite ? <BoutonDetaille d="electricite" /> : (
+              <select value={plan.general.electricite} onChange={(e) => setGeneral({ electricite: e.target.value as never })}>
+                <option value="ok">Aux normes</option><option value="a_reprendre">À reprendre par pièce</option><option value="a_refaire">À refaire entièrement</option>
+              </select>
+            )}
+            <BoutonDetailler d="electricite" />
           </Champ>
           <Champ label="Chauffage">
-            <select value={plan.general.chauffage} onChange={(e) => setGeneral({ chauffage: e.target.value as never })}>
-              <option value="ok">Correct (PAC, chaudière récente)</option><option value="electrique_ancien">Convecteurs, chaudière ancienne</option><option value="a_refaire">À refaire</option><option value="absent">Absent</option>
-            </select>
+            {plan.detail?.chauffage ? <BoutonDetaille d="chauffage" /> : (
+              <select value={plan.general.chauffage} onChange={(e) => setGeneral({ chauffage: e.target.value as never })}>
+                <option value="ok">Correct (PAC, chaudière récente)</option><option value="electrique_ancien">Convecteurs, chaudière ancienne</option><option value="a_refaire">À refaire</option><option value="absent">Absent</option>
+              </select>
+            )}
+            <BoutonDetailler d="chauffage" />
           </Champ>
           <Champ label="Fenêtres">
             <span className="ligne" style={{ flexWrap: "nowrap" }}>
@@ -281,9 +317,12 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
             </span>
           </Champ>
           <Champ label="Plomberie">
-            <select value={plan.general.plomberie} onChange={(e) => setGeneral({ plomberie: e.target.value as never })}>
-              <option value="ok">Correcte</option><option value="a_refaire">Réseau à refaire</option>
-            </select>
+            {plan.detail?.plomberie ? <BoutonDetaille d="plomberie" /> : (
+              <select value={plan.general.plomberie} onChange={(e) => setGeneral({ plomberie: e.target.value as never })}>
+                <option value="ok">Correcte</option><option value="a_refaire">Réseau à refaire</option>
+              </select>
+            )}
+            <BoutonDetailler d="plomberie" />
           </Champ>
           <Champ label="Structure">
             <select value={plan.general.structure} onChange={(e) => setGeneral({ structure: e.target.value as never })}>
@@ -302,6 +341,17 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
           </Champ>
           <Champ label="Année de construction"><Num v={plan.general.anneeConstruction ?? undefined} pas={1} largeur={90} set={(n) => setGeneral({ anneeConstruction: n || null })} /></Champ>
         </div>
+        {ouvert && plan.detail?.[ouvert] && (
+          <DetailDomaine
+            d={ouvert} lignes={plan.detail[ouvert]!} gamme={plan.gamme}
+            set={(l) => majPlanEtDevis({ detail: { ...plan.detail, [ouvert]: l } })}
+            simple={() => { const detail = { ...plan.detail }; delete detail[ouvert]; setOuvert(null); majPlanEtDevis({ detail }); }}
+            fermer={() => setOuvert(null)}
+          />
+        )}
+        {plan.mode !== "detail" && (plan.detail && Object.keys(plan.detail).length > 0 || plan.pieces.some((p) => p.prix)) && (
+          <p className="alerte">Les prix saisis et le détail élec / plomberie / chauffage comptent dans le devis détaillé : clique sur « Générer le devis détaillé » pour les reporter dans le bilan.</p>
+        )}
 
         <h3>Projet</h3>
         <div className="grille3">
@@ -347,7 +397,12 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
                     <tr key={l.id}>
                       <td>{l.lot}<div className="doux petit">{l.origine}</div></td>
                       <td className="n"><Num v={l.quantite} pas={1} largeur={80} suffixe={l.unite} set={(n) => setPlan({ lignes: plan.lignes.map((x) => (x.id === l.id ? { ...x, quantite: n } : x)) }, true)} /></td>
-                      <td className="n">{eur(l.prixUnitaire)}</td>
+                      <td className="n">
+                        <Num v={l.prixUnitaire} pas={10} largeur={90} suffixe="€" set={(n) => setPlan({ lignes: plan.lignes.map((x) => (x.id === l.id ? { ...x, prix: !estLibre(x) && n === l.prixCatalogue ? null : n } : x)) }, true)} />
+                        {l.prixCatalogue != null && l.prix != null && (
+                          <button type="button" className="lien petit" title={`Prix catalogue : ${eur(l.prixCatalogue)}`} onClick={() => setPlan({ lignes: plan.lignes.map((x) => (x.id === l.id ? { ...x, prix: null } : x)) }, true)}>modifié · catalogue</button>
+                        )}
+                      </td>
                       <td className="n">{eur(l.ttc)}</td>
                       <td><button className="lien" onClick={() => setPlan({ lignes: plan.lignes.filter((x) => x.id !== l.id) }, true)}>Retirer</button></td>
                     </tr>
@@ -363,7 +418,24 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
               {CATALOGUE.filter((x) => !plan.lignes.some((l) => l.id === x.id)).map((x) => <option key={x.id} value={x.id}>{x.categorie} · {x.lot}</option>)}
             </select>
             <button className="btn" disabled={!ajoutArticle} onClick={() => { setPlan({ lignes: [...plan.lignes, { id: ajoutArticle, quantite: 1, origine: "Ajouté" }] }, true); setAjoutArticle(""); }}>Ajouter</button>
+            {!libre && <button className="btn" onClick={() => setLibre({ libelle: "", montant: 0, poste: "finitions" })}>Ajouter une ligne libre</button>}
           </div>
+          {libre && (
+            <div className="ligne" style={{ alignItems: "end" }}>
+              <label className="champ" style={{ flex: "1 1 220px" }}>Libellé<input value={libre.libelle} onChange={(e) => setLibre({ ...libre, libelle: e.target.value })} placeholder="ex. Devis plaquiste M. X" /></label>
+              <label className="champ">Montant TTC<Num v={libre.montant || undefined} pas={100} largeur={110} suffixe="€" set={(n) => setLibre({ ...libre, montant: n })} /></label>
+              <label className="champ">Poste
+                <select value={libre.poste} onChange={(e) => setLibre({ ...libre, poste: e.target.value as PosteBilan })}>
+                  {(Object.keys(LIBELLES_POSTES) as PosteBilan[]).filter((k) => k !== "honorairesTechniques").map((k) => <option key={k} value={k}>{LIBELLES_POSTES[k]}</option>)}
+                </select>
+              </label>
+              <button className="btn principal" disabled={!libre.libelle.trim() || !(libre.montant > 0)} onClick={() => {
+                setPlan({ lignes: [...plan.lignes, { id: idLibre(), quantite: 1, prix: libre.montant, libelle: libre.libelle.trim(), poste: libre.poste, origine: "Saisi à la main" }] }, true);
+                setLibre(null);
+              }}>Ajouter</button>
+              <button className="lien" onClick={() => setLibre(null)}>Annuler</button>
+            </div>
+          )}
           <p className="doux petit">Le devis remplace le budget travaux du bilan ; géomètre, architecte, avocat et huissier vont dans les coûts techniques, l'assurance dommages-ouvrage dans les frais divers. Les aléas ({pct(h.tauxAleas, 0)}) sont ajoutés dans le bilan.</p>
         </div>
       )}
@@ -426,6 +498,53 @@ export default function Travaux({ etat, setEtat, a, fiche }: PropsOnglet) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Détail ligne par ligne d'un corps d'état : on coche les postes, quantités et prix unitaires modifiables. */
+function DetailDomaine({ d, lignes, gamme, set, simple, fermer }: {
+  d: Domaine; lignes: LigneDevis[]; gamme: Gamme; set: (l: LigneDevis[]) => void; simple: () => void; fermer: () => void;
+}) {
+  const parId = new Map(lignes.map((l) => [l.id, l]));
+  const total = chiffrer(lignes, gamme).reduce((s, l) => s + l.ttc, 0);
+  const maj = (id: string, p: Partial<LigneDevis> | null) => {
+    if (p === null) return set(lignes.filter((l) => l.id !== id));
+    const l = parId.get(id);
+    set(l ? lignes.map((x) => (x.id === id ? { ...x, ...p } : x)) : [...lignes, { id, quantite: 1, origine: "Détail", ...p }]);
+  };
+  return (
+    <div className="carte pile" style={{ background: "var(--fond-doux, transparent)" }}>
+      <div className="entete">
+        <h3>{LIBELLES_DOMAINES[d]} en détail</h3>
+        <strong className="num">{eur(total)}</strong>
+      </div>
+      <div className="defile">
+        <table className="t">
+          <thead><tr><th /><th>Poste</th><th className="n">Quantité</th><th className="n">Prix unitaire TTC</th><th className="n">Total</th></tr></thead>
+          <tbody>
+            {ARTICLES_DOMAINE[d].map((id) => {
+              const art = ARTICLES[id];
+              const l = parId.get(id);
+              const pu = l?.prix ?? art.prix[gamme];
+              return (
+                <tr key={id} className={l ? "" : "doux"}>
+                  <td><input type="checkbox" checked={!!l} onChange={(e) => maj(id, e.target.checked ? {} : null)} aria-label={art.lot} /></td>
+                  <td>{art.lot}{art.remarque && <div className="doux petit">{art.remarque}</div>}</td>
+                  <td className="n">{l ? <Num v={l.quantite} pas={1} largeur={70} suffixe={art.unite} set={(n) => maj(id, { quantite: n })} /> : art.unite}</td>
+                  <td className="n">{l ? <Num v={pu} pas={10} largeur={90} suffixe="€" set={(n) => maj(id, { prix: n === art.prix[gamme] ? null : n })} /> : eur(art.prix[gamme])}</td>
+                  <td className="n">{l ? eur(pu * l.quantite) : ""}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="ligne">
+        <button type="button" className="btn" onClick={fermer}>Fermer</button>
+        <button type="button" className="lien" onClick={simple}>Revenir au choix simple</button>
+      </div>
+      <p className="doux petit">Le détail remplace le chiffrage automatique de ce lot dans le devis. Les prix sont préremplis en {LIBELLES_GAMME[gamme].toLowerCase()} : mets tes prix de devis artisan.</p>
     </div>
   );
 }

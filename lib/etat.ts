@@ -1,6 +1,7 @@
 // État complet d'une analyse, partagé entre les onglets et enregistré dans le projet.
 import { hypothesesParDefaut } from "./bilan/defaut";
 import { optionsRPParDefaut, type OptionsRP } from "./bilan/residence";
+import type { DemandePret } from "./bilan/dossierBancaire";
 import { profilParDefaut, type ProfilMdB } from "./bilan/profil";
 import type { Hypotheses } from "./bilan/types";
 import { totauxTravaux } from "./bilan/calcul";
@@ -45,6 +46,8 @@ export interface EtatAnalyse {
   coutsPct?: Partial<Record<CleCout, number>>;
   /** Marge annualisée visée (vélocité du cash), 0,3 = 30 %/an. Absente : 30 %. */
   velociteCible?: number;
+  /** Demande de prêt du dossier bancaire (résidence principale). */
+  demandePret?: DemandePret;
 }
 
 /** Coûts de l'onglet « Coûts techniques » qui peuvent être exprimés en % des travaux. */

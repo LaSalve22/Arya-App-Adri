@@ -8,8 +8,10 @@ import { lireProfil, lireSociete, preferencesCourantes, signatureDuDossier } fro
 import { encoderPourPdf } from "@/lib/import/pdfProjet";
 import type { FormatPDF } from "@/components/pdf/RapportPDF";
 import type { PropsOnglet } from "./types";
+import DossierBancaireRP from "./DossierBancaireRP";
 
-export default function RecapRP({ etat, a, fiche, comps, libelle }: PropsOnglet) {
+export default function RecapRP(props: PropsOnglet) {
+  const { etat, a, fiche, comps, libelle } = props;
   const q = a.rp;
   const rp = completerOptionsRP(etat.rp);
   const n = niveauRP(q);
@@ -93,6 +95,7 @@ export default function RecapRP({ etat, a, fiche, comps, libelle }: PropsOnglet)
         <h2>Points de vigilance</h2>
         {vigilance.length ? <ul>{vigilance.map((v) => <li key={v}>{v}</li>)}</ul> : <p className="doux">Rien à signaler.</p>}
       </div>
+      <DossierBancaireRP {...props} format={format} />
     </div>
   );
 }

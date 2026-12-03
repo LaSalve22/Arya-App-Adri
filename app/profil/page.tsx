@@ -7,6 +7,9 @@ import {
   enregistrerProfil, enregistrerSociete, lireProfil, lireSociete, SOCIETE_VIDE,
   type FormatPdfPrefere, type Profil, type Societe,
 } from "@/lib/depot/profil";
+import {
+  completerProfilFinancier, emprunteurVide, LIBELLES_CONTRATS, type BienDetenu, type Contrat, type CreditEnCours, type Emprunteur, type ProfilFinancier,
+} from "@/lib/bilan/dossierBancaire";
 
 type Retour = { ok?: string; err?: string };
 const Message = ({ r }: { r: Retour }) => (r.err ? <p className="erreur">{r.err}</p> : r.ok ? <p className="ok">{r.ok}</p> : null);
@@ -41,6 +44,7 @@ export default function PageProfil() {
           <EmailConnexion actuel={session?.user.email ?? ""} />
         </div>
       )}
+      <ProfilEmprunteur profil={profil} setProfil={setProfil} />
       <FicheSociete societe={societe} setSociete={setSociete} />
     </div>
   );
@@ -52,7 +56,8 @@ function Coordonnees({ profil, setProfil, apres }: { profil: Profil; setProfil: 
   async function enregistrer(e: React.FormEvent) {
     e.preventDefault();
     if (!p.nom.trim()) return setR({ err: "Le prénom est obligatoire." });
-    try { await enregistrerProfil(p); setProfil(p); setR({ ok: "Coordonnées enregistrées." }); apres(); } catch (x) { setR({ err: (x as Error).message }); }
+    const q = { ...profil, nom: p.nom, telephone: p.telephone, emailContact: p.emailContact };
+    try { await enregistrerProfil(q); setProfil(q); setR({ ok: "Coordonnées enregistrées." }); apres(); } catch (x) { setR({ err: (x as Error).message }); }
   }
   return (
     <form className="carte pile" onSubmit={enregistrer}>
@@ -80,7 +85,7 @@ function PreferencesAnalyse({ profil, setProfil }: { profil: Profil; setProfil: 
     const m = nombre(marge), v = nombre(velo);
     if (!(m > 0 && m < 100)) return setR({ err: "Marge cible entre 0 et 100 %." });
     if (!(v > 0 && v < 1000)) return setR({ err: "Vélocité cible : un pourcentage annuel positif, par exemple 30." });
-    const p = { ...profil, preferences: { margeCible: m / 100, tauxNotaire: notaire, velociteCible: v / 100, ...(format ? { formatPdf: format } : {}) } };
+    const p = { ...profil, preferences: { ...pr, margeCible: m / 100, tauxNotaire: notaire, velociteCible: v / 100, formatPdf: format || undefined } };
     try { await enregistrerProfil(p); setProfil(p); setR({ ok: "Préférences enregistrées : elles s'appliquent aux nouvelles analyses." }); } catch (x) { setR({ err: (x as Error).message }); }
   }
   return (
@@ -182,6 +187,122 @@ function FicheSociete({ societe, setSociete }: { societe: Societe; setSociete: (
       </div>
       <Message r={r} />
       <div><button className="btn principal" type="submit">Enregistrer la société</button></div>
+    </form>
+  );
+}
+
+/** Champ numérique en euros : vide = 0. */
+function Euros({ label, v, set, aide }: { label: string; v: number; set: (n: number) => void; aide?: string }) {
+  return (
+    <label className="champ">
+      <span>{label}{aide && <span className="doux"> · {aide}</span>}</span>
+      <input type="number" inputMode="decimal" value={v || ""} onChange={(e) => set(Number(e.target.value) || 0)} />
+    </label>
+  );
+}
+
+function ProfilEmprunteur({ profil, setProfil }: { profil: Profil; setProfil: (p: Profil) => void }) {
+  const [f, setF] = useState<ProfilFinancier>(() => completerProfilFinancier(profil.preferences.financier));
+  const [r, setR] = useState<Retour>({});
+  const majEmp = (i: number, p: Partial<Emprunteur>) => setF({ ...f, emprunteurs: f.emprunteurs.map((e, k) => (k === i ? { ...e, ...p } : e)) });
+  const majBien = (i: number, p: Partial<BienDetenu>) => setF({ ...f, biensLocatifs: f.biensLocatifs.map((e, k) => (k === i ? { ...e, ...p } : e)) });
+  const majCredit = (i: number, p: Partial<CreditEnCours>) => setF({ ...f, credits: f.credits.map((e, k) => (k === i ? { ...e, ...p } : e)) });
+  async function enregistrer(e: React.FormEvent) {
+    e.preventDefault();
+    const p = { ...profil, preferences: { ...profil.preferences, financier: f } };
+    try { await enregistrerProfil(p); setProfil(p); setR({ ok: "Profil emprunteur enregistré : il alimente les dossiers bancaires." }); } catch (x) { setR({ err: (x as Error).message }); }
+  }
+  return (
+    <form className="carte pile" onSubmit={enregistrer}>
+      <h2>Profil emprunteur</h2>
+      <p className="doux petit">Repris dans le dossier de demande de prêt (onglet Récap d'un projet résidence principale). Ces données restent dans ton compte.</p>
+      {f.emprunteurs.map((em, i) => (
+        <div key={i} className="pile" style={{ gap: 8 }}>
+          <div className="entete">
+            <h3>{i === 0 ? "Emprunteur" : "Co-emprunteur"}</h3>
+            {i > 0 && <button type="button" className="lien" onClick={() => setF({ ...f, emprunteurs: f.emprunteurs.filter((_, k) => k !== i) })}>Retirer</button>}
+          </div>
+          <div className="grille3">
+            <label className="champ">Nom et prénom<input value={em.nom} onChange={(e) => majEmp(i, { nom: e.target.value })} /></label>
+            <label className="champ">Date de naissance<input type="date" value={em.naissance} onChange={(e) => majEmp(i, { naissance: e.target.value })} /></label>
+            <label className="champ">Lieu de naissance<input value={em.lieuNaissance} onChange={(e) => majEmp(i, { lieuNaissance: e.target.value })} /></label>
+            <label className="champ">Téléphone<input type="tel" value={em.telephone} onChange={(e) => majEmp(i, { telephone: e.target.value })} /></label>
+            <label className="champ">E-mail<input type="email" value={em.email} onChange={(e) => majEmp(i, { email: e.target.value })} /></label>
+            <label className="champ">Profession<input value={em.profession} onChange={(e) => majEmp(i, { profession: e.target.value })} /></label>
+            <label className="champ">Employeur<input value={em.employeur} onChange={(e) => majEmp(i, { employeur: e.target.value })} /></label>
+            <label className="champ">Contrat
+              <select value={em.contrat} onChange={(e) => majEmp(i, { contrat: e.target.value as Contrat })}>
+                {(Object.keys(LIBELLES_CONTRATS) as Contrat[]).map((c) => <option key={c} value={c}>{LIBELLES_CONTRATS[c]}</option>)}
+              </select>
+            </label>
+            <label className="champ">Date d'embauche<input type="month" value={em.embauche} onChange={(e) => majEmp(i, { embauche: e.target.value })} /></label>
+            <Euros label="Salaire net annuel" aide="avant impôt, hors primes" v={em.revenusNetsAnnuels} set={(n) => majEmp(i, { revenusNetsAnnuels: n })} />
+            <Euros label="Primes annuelles" v={em.primesAnnuelles} set={(n) => majEmp(i, { primesAnnuelles: n })} />
+            <Euros label="Autres revenus par mois" aide="hors loyers" v={em.autresRevenusMensuels} set={(n) => majEmp(i, { autresRevenusMensuels: n })} />
+          </div>
+        </div>
+      ))}
+      {f.emprunteurs.length < 2 && <div><button type="button" className="btn" onClick={() => setF({ ...f, emprunteurs: [...f.emprunteurs, emprunteurVide()] })}>+ Co-emprunteur</button></div>}
+
+      <h3>Situation et épargne</h3>
+      <div className="grille3">
+        <label className="champ">Situation familiale
+          <select value={f.situation} onChange={(e) => setF({ ...f, situation: e.target.value })}>
+            {["Célibataire", "En couple (concubinage)", "Pacsé(e)", "Marié(e)", "Divorcé(e)", "Veuf(ve)"].map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className="champ">Enfants à charge<input type="number" min={0} value={f.enfants || ""} onChange={(e) => setF({ ...f, enfants: Number(e.target.value) || 0 })} /></label>
+        <label className="champ">Adresse actuelle<input value={f.adresse} onChange={(e) => setF({ ...f, adresse: e.target.value })} /></label>
+        <Euros label="Épargne disponible" v={f.epargne} set={(n) => setF({ ...f, epargne: n })} />
+        <Euros label="Épargne mensuelle" aide="régulière" v={f.epargneMensuelle} set={(n) => setF({ ...f, epargneMensuelle: n })} />
+        <Euros label="Patrimoine financier" aide="PEA, assurance vie, actions" v={f.patrimoineFinancier} set={(n) => setF({ ...f, patrimoineFinancier: n })} />
+        <label className="champ">Banque principale<input value={f.banque} onChange={(e) => setF({ ...f, banque: e.target.value })} /></label>
+        <label className="champ">Client depuis<input value={f.clientDepuis} onChange={(e) => setF({ ...f, clientDepuis: e.target.value })} placeholder="ex. 2015" /></label>
+        <label className="ligne petit"><input type="checkbox" checked={f.incidents} onChange={(e) => setF({ ...f, incidents: e.target.checked })} /> Découvert ou incident sur les 3 derniers mois</label>
+      </div>
+
+      <h3>Logement actuel</h3>
+      <div className="grille3">
+        <label className="champ">Statut
+          <select value={f.logement.statut} onChange={(e) => setF({ ...f, logement: { ...f.logement, statut: e.target.value as ProfilFinancier["logement"]["statut"] } })}>
+            <option value="locataire">Locataire</option><option value="proprietaire">Propriétaire</option><option value="heberge">Hébergé à titre gratuit</option>
+          </select>
+        </label>
+        {f.logement.statut === "locataire" && <Euros label="Loyer mensuel" v={f.logement.loyer} set={(n) => setF({ ...f, logement: { ...f.logement, loyer: n } })} />}
+        {f.logement.statut === "proprietaire" && <>
+          <Euros label="Mensualité de prêt" v={f.logement.mensualite} set={(n) => setF({ ...f, logement: { ...f.logement, mensualite: n } })} />
+          <Euros label="Capital restant dû" v={f.logement.crd} set={(n) => setF({ ...f, logement: { ...f.logement, crd: n } })} />
+          <label className="champ">Description<input value={f.logement.description} onChange={(e) => setF({ ...f, logement: { ...f.logement, description: e.target.value } })} placeholder="ex. maison de 54 m² (en travaux)" /></label>
+          <label className="ligne petit"><input type="checkbox" checked={f.logement.conserve} onChange={(e) => setF({ ...f, logement: { ...f.logement, conserve: e.target.checked } })} /> Conservé après l'achat (sa mensualité reste due)</label>
+        </>}
+      </div>
+
+      <h3>Biens locatifs</h3>
+      {f.biensLocatifs.map((b, i) => (
+        <div key={i} className="grille3" style={{ alignItems: "end" }}>
+          <label className="champ">Bien<input value={b.libelle} onChange={(e) => majBien(i, { libelle: e.target.value })} placeholder="ex. T2 meublé à Narbonne" /></label>
+          <Euros label="Loyer mensuel" v={b.loyerMensuel} set={(n) => majBien(i, { loyerMensuel: n })} />
+          <Euros label="Mensualité" v={b.mensualite} set={(n) => majBien(i, { mensualite: n })} />
+          <Euros label="Capital restant dû" v={b.crd} set={(n) => majBien(i, { crd: n })} />
+          <div><button type="button" className="lien" onClick={() => setF({ ...f, biensLocatifs: f.biensLocatifs.filter((_, k) => k !== i) })}>Retirer</button></div>
+        </div>
+      ))}
+      <div><button type="button" className="btn" onClick={() => setF({ ...f, biensLocatifs: [...f.biensLocatifs, { libelle: "", loyerMensuel: 0, mensualite: 0, crd: 0 }] })}>+ Bien locatif</button></div>
+
+      <h3>Autres crédits en cours</h3>
+      {f.credits.map((c, i) => (
+        <div key={i} className="grille3" style={{ alignItems: "end" }}>
+          <label className="champ">Crédit<input value={c.libelle} onChange={(e) => majCredit(i, { libelle: e.target.value })} placeholder="ex. prêt auto" /></label>
+          <Euros label="Mensualité" v={c.mensualite} set={(n) => majCredit(i, { mensualite: n })} />
+          <Euros label="Capital restant dû" v={c.crd} set={(n) => majCredit(i, { crd: n })} />
+          <label className="ligne petit"><input type="checkbox" checked={c.consommation} onChange={(e) => majCredit(i, { consommation: e.target.checked })} /> Crédit à la consommation</label>
+          <div><button type="button" className="lien" onClick={() => setF({ ...f, credits: f.credits.filter((_, k) => k !== i) })}>Retirer</button></div>
+        </div>
+      ))}
+      <div><button type="button" className="btn" onClick={() => setF({ ...f, credits: [...f.credits, { libelle: "", mensualite: 0, crd: 0, consommation: false }] })}>+ Crédit</button></div>
+
+      <Message r={r} />
+      <div><button className="btn principal" type="submit">Enregistrer le profil emprunteur</button></div>
     </form>
   );
 }

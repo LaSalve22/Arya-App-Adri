@@ -1,6 +1,7 @@
 // Profil du membre connecté (prénom, coordonnées, préférences d'analyse) et fiche de la société, commune aux membres.
 // Base Supabase si elle est configurée (tables « membres » et « societe »), sinon ce navigateur.
 import { supabase } from "../supabase";
+import { completerProfilFinancier, type ProfilFinancier } from "../bilan/dossierBancaire";
 
 export type FormatPdfPrefere = "portrait" | "paysage";
 
@@ -12,6 +13,8 @@ export interface Preferences {
   formatPdf?: FormatPdfPrefere;
   /** Marge annualisée visée (vélocité du cash), 0,3 = 30 %/an. */
   velociteCible?: number;
+  /** Profil emprunteur (revenus, épargne, crédits) pour les dossiers bancaires. Reste dans le compte, jamais dans le code. */
+  financier?: Partial<ProfilFinancier>;
 }
 
 export interface Profil {
@@ -106,4 +109,9 @@ export function signatureDuDossier(p: Profil | null, s: Societe | null): { socie
 /** Préférences du membre connecté, sans faire échouer l'appelant si la base n'est pas prête. */
 export async function preferencesCourantes(): Promise<Preferences> {
   try { return (await lireProfil())?.preferences ?? {}; } catch { return {}; }
+}
+
+/** Profil emprunteur du membre connecté, complété des valeurs vides. */
+export async function profilFinancierCourant(): Promise<ProfilFinancier> {
+  return completerProfilFinancier((await preferencesCourantes()).financier);
 }
